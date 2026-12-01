@@ -1,0 +1,530 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Award,
+  Download,
+  Gift,
+  IndianRupee,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import {
+  createEventSponsor,
+  deleteEventSponsor,
+  updateEventSponsor,
+} from '../services/eventService';
+
+const EMPTY_SPONSOR_FORM = {
+  name: '',
+  phone: '',
+  hasAmount: true,
+  amount: '',
+  hasItems: false,
+  items: '',
+};
+
+function formatInr(amount) {
+  return `₹ ${new Intl.NumberFormat('en-IN').format(Number(amount) || 0)}`;
+}
+
+function escapeCsvCell(value) {
+  const str = String(value ?? '');
+  if (/[",\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function AdminEventSponsorsPanel({
+  events = [],
+  selectedEventId,
+  onSelectEvent,
+  sponsors = [],
+  loadingSponsors = false,
+  onSponsorsUpdated,
+  onNotice,
+}) {
+  const [form, setForm] = useState(EMPTY_SPONSOR_FORM);
+  const [editingSponsorId, setEditingSponsorId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const selectedEvent = useMemo(
+    () => events.find((evt) => evt.id === selectedEventId) || null,
+    [events, selectedEventId]
+  );
+
+  // Preserve 1-based ranking from the full sorted event sponsor list
+  const rankedSponsors = useMemo(
+    () =>
+      sponsors.map((s, idx) => ({
+        ...s,
+        rank: idx + 1,
+      })),
+    [sponsors]
+  );
+
+  const filteredSponsors = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return rankedSponsors;
+    return rankedSponsors.filter((s) =>
+      [s.name, s.phone, s.items, s.hasAmount ? s.amount : '']
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(q))
+    );
+  }, [rankedSponsors, searchTerm]);
+
+  const totalEventAmount = useMemo(
+    () =>
+      sponsors.reduce(
+        (sum, s) => sum + (s.hasAmount ? Math.max(0, Number(s.amount) || 0) : 0),
+        0
+      ),
+    [sponsors]
+  );
+
+  const filteredAmountTotal = useMemo(
+    () =>
+      filteredSponsors.reduce(
+        (sum, s) => sum + (s.hasAmount ? Math.max(0, Number(s.amount) || 0) : 0),
+        0
+      ),
+    [filteredSponsors]
+  );
+
+  const itemSponsorCount = useMemo(
+    () => filteredSponsors.filter((s) => s.hasItems && s.items?.trim()).length,
+    [filteredSponsors]
+  );
+
+  const resetForm = () => {
+    setForm(EMPTY_SPONSOR_FORM);
+    setEditingSponsorId(null);
+  };
+
+  const handleStartEdit = (sponsor) => {
+    setEditingSponsorId(sponsor.id);
+    setForm({
+      name: sponsor.name || '',
+      phone: sponsor.phone || '',
+      hasAmount: Boolean(sponsor.hasAmount),
+      amount: sponsor.hasAmount && sponsor.amount ? String(sponsor.amount) : '',
+      hasItems: Boolean(sponsor.hasItems),
+      items: sponsor.hasItems && sponsor.items ? sponsor.items : '',
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedEventId) return;
+
+    const trimmedName = form.name.trim();
+    if (!trimmedName) {
+      onNotice?.('Please enter the sponsor name.');
+      return;
+    }
+    if (!form.hasAmount && !form.hasItems) {
+      onNotice?.('Please select Amount and/or Items sponsorship.');
+      return;
+    }
+    if (form.hasAmount && (!form.amount || Number(form.amount) <= 0)) {
+      onNotice?.('Please enter a valid positive Amount (₹) or uncheck Amount.');
+      return;
+    }
+    if (form.hasItems && !form.items.trim()) {
+      onNotice?.('Please specify the sponsored item(s) or uncheck Items.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = editingSponsorId
+        ? await updateEventSponsor(selectedEventId, editingSponsorId, form)
+        : await createEventSponsor(selectedEventId, form);
+
+      onSponsorsUpdated?.(selectedEventId, result.sponsors, result.topSponsors);
+      onNotice?.(
+        editingSponsorId
+          ? 'Sponsor updated and public Top 10 ranking synced!'
+          : 'Sponsor added and public Top 10 ranking synced!'
+      );
+      resetForm();
+    } catch (err) {
+      onNotice?.(
+        err?.code === 'permission-denied'
+          ? 'Permission denied by Firestore Rules. Please deploy the updated firestore.rules (with match /sponsors/{sponsorId}).'
+          : err?.message || 'Failed to save sponsor.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (sponsor) => {
+    if (!window.confirm(`Remove sponsor "${sponsor.name}" from this event?`)) return;
+    try {
+      const result = await deleteEventSponsor(selectedEventId, sponsor.id);
+      onSponsorsUpdated?.(selectedEventId, result.sponsors, result.topSponsors);
+      if (editingSponsorId === sponsor.id) resetForm();
+      onNotice?.('Sponsor removed and Top 10 ranking updated.');
+    } catch (err) {
+      onNotice?.(err?.message || 'Failed to delete sponsor.');
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Rank',
+      'Sponsor Name',
+      'Phone Number',
+      'Amount Checked',
+      'Amount (INR)',
+      'Items Checked',
+      'Items Sponsored',
+    ];
+
+    const rows = filteredSponsors.map((s) => [
+      s.rank,
+      s.name,
+      s.phone || '',
+      s.hasAmount ? 'Yes' : 'No',
+      s.hasAmount ? Number(s.amount) || 0 : 0,
+      s.hasItems ? 'Yes' : 'No',
+      s.hasItems ? s.items || '' : '',
+    ]);
+
+    rows.push(['', 'TOTAL AMOUNT', '', '', filteredAmountTotal, '', '']);
+
+    const csv = [headers, ...rows]
+      .map((line) => line.map(escapeCsvCell).join(','))
+      .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `event-sponsors-${selectedEventId || 'export'}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="admin-panel-card admin-sponsors-panel">
+      {/* Top Toolbar: Event selector, Search, CSV Export */}
+      <div className="excel-toolbar-stack">
+        <div className="excel-toolbar-row">
+          <label className="toolbar-select">
+            <span>Event:</span>
+            <select
+              value={selectedEventId}
+              onChange={(e) => {
+                resetForm();
+                onSelectEvent?.(e.target.value);
+              }}
+            >
+              {events.length === 0 ? (
+                <option value="">No events created in Firestore yet</option>
+              ) : (
+                events.map((evt) => (
+                  <option key={evt.id} value={evt.id}>
+                    {evt.title}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+
+          <div className="toolbar-search">
+            <Search size={15} />
+            <input
+              type="text"
+              placeholder="Search sponsor name, phone, sponsored item..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={handleExportCsv}
+            disabled={filteredSponsors.length === 0}
+          >
+            <Download size={15} /> Export Excel (CSV)
+          </button>
+        </div>
+
+        <div className="excel-toolbar-subrow">
+          <span className="excel-row-count">
+            Managing Sponsors for:{' '}
+            <strong>{selectedEvent ? selectedEvent.title : '—'}</strong> • Public site displays{' '}
+            <strong>Top 10</strong> ranked by highest amount (amounts kept private)
+          </span>
+          <span className="excel-row-count">
+            Total Event Amount: <strong>{formatInr(totalEventAmount)}</strong> ({sponsors.length}{' '}
+            sponsors)
+          </span>
+        </div>
+      </div>
+
+      {events.length === 0 ? (
+        <div className="empty-events-box">
+          <p>
+            No events exist in Firestore yet. Switch to <strong>Create &amp; Manage Events</strong>{' '}
+            to publish your first event!
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Add / Edit Sponsor Form */}
+          <form className="sponsor-entry-card" onSubmit={handleSubmit}>
+            <div className="sponsor-entry-header">
+              <h4>
+                <Award size={16} />{' '}
+                {editingSponsorId ? 'Edit Event Sponsor' : 'Add Sponsor to Selected Event'}
+              </h4>
+              {editingSponsorId && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={resetForm}
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            <div className="form-grid-2">
+              <label className="field-group">
+                <span>Sponsor Name *</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter full name / family / firm name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </label>
+
+              <label className="field-group">
+                <span>Phone Number</span>
+                <input
+                  type="tel"
+                  placeholder="e.g., 9876543210"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                />
+              </label>
+            </div>
+
+            <div className="sponsor-checks-grid">
+              {/* Amount Checkbox & Input */}
+              <div className={`sponsor-type-box ${form.hasAmount ? 'is-checked' : ''}`}>
+                <label className="checkbox-inline sponsor-check-title">
+                  <input
+                    type="checkbox"
+                    checked={form.hasAmount}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        hasAmount: e.target.checked,
+                        amount: e.target.checked ? prev.amount : '',
+                      }))
+                    }
+                  />
+                  <IndianRupee size={15} />
+                  <span>Amount Sponsored</span>
+                </label>
+
+                {form.hasAmount && (
+                  <label className="field-group">
+                    <span>Amount (₹) *</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="Enter amount in rupees"
+                      value={form.amount}
+                      onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                    />
+                  </label>
+                )}
+              </div>
+
+              {/* Items Checkbox & Text Input */}
+              <div className={`sponsor-type-box ${form.hasItems ? 'is-checked' : ''}`}>
+                <label className="checkbox-inline sponsor-check-title">
+                  <input
+                    type="checkbox"
+                    checked={form.hasItems}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        hasItems: e.target.checked,
+                        items: e.target.checked ? prev.items : '',
+                      }))
+                    }
+                  />
+                  <Gift size={15} />
+                  <span>Items Sponsored</span>
+                </label>
+
+                {form.hasItems && (
+                  <label className="field-group">
+                    <span>Item(s) Sponsored Details *</span>
+                    <input
+                      type="text"
+                      placeholder="e.g., Anna Prasadam, Water Bottles, Flower Garlands..."
+                      value={form.items}
+                      onChange={(e) => setForm({ ...form, items: e.target.value })}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+
+            <div className="sponsor-entry-actions">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+                <Plus size={15} />
+                {saving
+                  ? 'Saving...'
+                  : editingSponsorId
+                    ? 'Save Sponsor Changes'
+                    : 'Add Sponsor'}
+              </button>
+            </div>
+          </form>
+
+          {/* Excel-Style Sponsors Sheet */}
+          {loadingSponsors ? (
+            <p className="muted-hint" style={{ padding: '1rem' }}>
+              Loading sponsors for this event...
+            </p>
+          ) : filteredSponsors.length === 0 ? (
+            <div className="empty-events-box">
+              <p>
+                {sponsors.length === 0
+                  ? 'No sponsors recorded for this event yet. Add the first sponsor above!'
+                  : 'No sponsors match your search filter.'}
+              </p>
+            </div>
+          ) : (
+            <div className="excel-table-wrap">
+              <table className="excel-table sponsors-excel-table">
+                <thead>
+                  <tr>
+                    <th className="col-ref">Rank / #</th>
+                    <th>Sponsor Name</th>
+                    <th>Phone Number</th>
+                    <th className="col-center">Amount?</th>
+                    <th className="col-right">Amount (₹)</th>
+                    <th className="col-center">Items?</th>
+                    <th>Item(s) Sponsored</th>
+                    <th className="col-sticky-action">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSponsors.map((sponsor) => (
+                    <tr key={sponsor.id}>
+                      <td className="col-ref">
+                        <div className="cell-mono">
+                          <strong>#{sponsor.rank}</strong>
+                          {sponsor.rank <= 10 && (
+                            <span
+                              className={`sponsor-admin-rank-pill rank-tier-${
+                                sponsor.rank <= 3 ? sponsor.rank : 'top10'
+                              }`}
+                            >
+                              {sponsor.rank === 1
+                                ? 'Top 1'
+                                : sponsor.rank <= 3
+                                  ? `Top ${sponsor.rank}`
+                                  : 'Top 10'}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="cell-name">{sponsor.name}</td>
+                      <td className="cell-nowrap">{sponsor.phone || '—'}</td>
+                      <td className="col-center">
+                        {sponsor.hasAmount ? (
+                          <span className="sponsor-check-pill is-yes">✓ Yes</span>
+                        ) : (
+                          <span className="sponsor-check-pill">—</span>
+                        )}
+                      </td>
+                      <td className="col-right cell-mono cell-nowrap">
+                        {sponsor.hasAmount ? (
+                          <strong>{formatInr(sponsor.amount)}</strong>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="col-center">
+                        {sponsor.hasItems ? (
+                          <span className="sponsor-check-pill is-yes">✓ Yes</span>
+                        ) : (
+                          <span className="sponsor-check-pill">—</span>
+                        )}
+                      </td>
+                      <td className="cell-source">
+                        {sponsor.hasItems && sponsor.items ? sponsor.items : '—'}
+                      </td>
+                      <td className="col-sticky-action">
+                        <div className="sponsor-table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            title="Edit sponsor"
+                            onClick={() => handleStartEdit(sponsor)}
+                          >
+                            <Pencil size={13} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-remove-btn"
+                            title="Delete sponsor"
+                            aria-label={`Delete ${sponsor.name}`}
+                            onClick={() => handleDelete(sponsor)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="excel-total-row">
+                    <td colSpan={3}>
+                      <strong>
+                        Total ({filteredSponsors.length}{' '}
+                        {filteredSponsors.length === 1 ? 'Sponsor' : 'Sponsors'}
+                        {searchTerm.trim() ? ` shown of ${sponsors.length}` : ''})
+                      </strong>
+                    </td>
+                    <td className="col-center">—</td>
+                    <td className="col-right cell-mono cell-nowrap">
+                      <strong className="excel-grand-total">
+                        {formatInr(filteredAmountTotal)}
+                      </strong>
+                    </td>
+                    <td className="col-center">
+                      <strong>{itemSponsorCount}</strong>
+                    </td>
+                    <td colSpan={2} className="sub-ref">
+                      {searchTerm.trim()
+                        ? `All-event Total: ${formatInr(totalEventAmount)}`
+                        : 'Sorted descending by highest Amount'}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

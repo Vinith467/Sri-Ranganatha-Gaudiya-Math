@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import {
   ArrowLeft,
+  Award,
   Calendar,
   CalendarPlus,
   CheckCircle2,
@@ -40,9 +41,11 @@ import {
   deleteMathEvent,
   fetchAllMathEvents,
   fetchEventApplications,
+  fetchEventSponsors,
   updateMathEvent,
 } from '../services/eventService';
 import { AdminApplicationDetailModal } from './AdminApplicationDetailModal';
+import { AdminEventSponsorsPanel } from './AdminEventSponsorsPanel';
 import { TilakEmblem } from './SacredMotifs';
 
 function isPdfDocument(app) {
@@ -84,11 +87,13 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'events'
+  const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'sponsors' | 'events'
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [applications, setApplications] = useState([]);
   const [loadedEventId, setLoadedEventId] = useState('');
+  const [sponsors, setSponsors] = useState([]);
+  const [loadedSponsorsEventId, setLoadedSponsorsEventId] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -169,12 +174,34 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
           setLoadedEventId(selectedEventId);
         }
       });
+    fetchEventSponsors(selectedEventId)
+      .then((rows) => {
+        if (active) {
+          setSponsors(rows);
+          setLoadedSponsorsEventId(selectedEventId);
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading sponsors:', err);
+        if (active) {
+          setSponsors([]);
+          setLoadedSponsorsEventId(selectedEventId);
+          if (err?.code === 'permission-denied') {
+            setAdminNotice(
+              'Permission denied for Sponsors by Firestore Rules. Please ensure your updated firestore.rules (with match /sponsors/{sponsorId}) are published.'
+            );
+          }
+        }
+      });
     return () => {
       active = false;
     };
   }, [user, selectedEventId]);
 
   const loadingApps = Boolean(user && selectedEventId && loadedEventId !== selectedEventId);
+  const loadingSponsors = Boolean(
+    user && selectedEventId && loadedSponsorsEventId !== selectedEventId
+  );
 
   const stats = useMemo(() => {
     const pending = applications.filter(
@@ -420,6 +447,19 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
     );
     setViewingApp(updatedApp);
     setAdminNotice('Application details updated!');
+  };
+
+  const handleSponsorsUpdated = (eventId, updatedSponsors, topSponsors) => {
+    if (eventId === selectedEventId) {
+      setSponsors(updatedSponsors);
+    }
+    setEvents((prev) => {
+      const next = prev.map((evt) =>
+        evt.id === eventId ? { ...evt, topSponsors } : evt
+      );
+      onEventsChanged?.(next);
+      return next;
+    });
   };
 
   const handleExportCsv = () => {
@@ -706,6 +746,13 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
               </button>
               <button
                 type="button"
+                className={`admin-tab-btn ${activeTab === 'sponsors' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('sponsors')}
+              >
+                <Award size={16} /> Sponsors (Excel View)
+              </button>
+              <button
+                type="button"
                 className={`admin-tab-btn ${activeTab === 'events' ? 'is-active' : ''}`}
                 onClick={() => setActiveTab('events')}
               >
@@ -926,6 +973,18 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
               </div>
             )}
 
+            {activeTab === 'sponsors' && (
+              <AdminEventSponsorsPanel
+                events={events}
+                selectedEventId={selectedEventId}
+                onSelectEvent={setSelectedEventId}
+                sponsors={sponsors}
+                loadingSponsors={loadingSponsors}
+                onSponsorsUpdated={handleSponsorsUpdated}
+                onNotice={setAdminNotice}
+              />
+            )}
+
             {activeTab === 'events' && (
               <div className="admin-events-split">
                 <form className="create-event-form" onSubmit={handleSaveEvent}>
@@ -1142,6 +1201,16 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
                               }}
                             >
                               Applications
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => {
+                                setSelectedEventId(evt.id);
+                                setActiveTab('sponsors');
+                              }}
+                            >
+                              Sponsors
                             </button>
                             <button
                               type="button"

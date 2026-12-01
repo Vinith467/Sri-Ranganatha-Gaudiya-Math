@@ -26,6 +26,10 @@ service cloud.firestore {
         allow create: if true;
         allow read, update, delete: if isAdmin();
       }
+
+      match /sponsors/{sponsorId} {
+        allow read, write: if isAdmin();
+      }
     }
     match /seva_options/{docId} {
       allow read: if true;

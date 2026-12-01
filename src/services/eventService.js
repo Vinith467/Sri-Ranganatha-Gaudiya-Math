@@ -86,3 +86,99 @@ export async function updateEventApplication(eventId, applicationId, updatedFiel
     updatedAt: serverTimestamp(),
   });
 }
+
+/**
+ * Sort event sponsors by monetary contribution descending, then item sponsors and creation order.
+ */
+export function sortSponsorsDescending(sponsors = []) {
+  return [...sponsors].sort((a, b) => {
+    const amountA = a.hasAmount ? Number(a.amount) || 0 : 0;
+    const amountB = b.hasAmount ? Number(b.amount) || 0 : 0;
+    if (amountB !== amountA) return amountB - amountA;
+    const itemsA = a.hasItems && a.items?.trim() ? 1 : 0;
+    const itemsB = b.hasItems && b.items?.trim() ? 1 : 0;
+    if (itemsB !== itemsA) return itemsB - itemsA;
+    const timeA = a.createdAt?.toMillis?.() ?? a.createdAtMs ?? 0;
+    const timeB = b.createdAt?.toMillis?.() ?? b.createdAtMs ?? 0;
+    if (timeA !== timeB) return timeA - timeB;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+}
+
+/**
+ * Strip private phone numbers and exact rupee amounts before publishing top 10 rankings to the public event doc.
+ */
+export function buildPublicTopSponsors(sponsors = []) {
+  return sortSponsorsDescending(sponsors)
+    .slice(0, 10)
+    .map((s, index) => ({
+      id: s.id,
+      rank: index + 1,
+      name: String(s.name || '').trim(),
+      items: s.hasItems && s.items ? String(s.items).trim() : '',
+    }))
+    .filter((s) => s.name);
+}
+
+export async function fetchEventSponsors(eventId) {
+  if (!isFirebaseConfigured || !db || !eventId) return [];
+  const snap = await getDocs(collection(db, 'events', eventId, 'sponsors'));
+  const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return sortSponsorsDescending(rows);
+}
+
+export async function syncPublicTopSponsors(eventId) {
+  const sortedSponsors = await fetchEventSponsors(eventId);
+  const topSponsors = buildPublicTopSponsors(sortedSponsors);
+  await updateDoc(doc(db, 'events', eventId), {
+    topSponsors,
+    sponsorsUpdatedAt: serverTimestamp(),
+  });
+  return { sponsors: sortedSponsors, topSponsors };
+}
+
+export async function createEventSponsor(eventId, sponsorData) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  const hasAmount = Boolean(sponsorData.hasAmount);
+  const hasItems = Boolean(sponsorData.hasItems);
+  await addDoc(collection(db, 'events', eventId, 'sponsors'), {
+    name: String(sponsorData.name || '').trim(),
+    phone: String(sponsorData.phone || '').trim(),
+    hasAmount,
+    amount: hasAmount ? Math.max(0, Number(sponsorData.amount) || 0) : 0,
+    hasItems,
+    items: hasItems ? String(sponsorData.items || '').trim() : '',
+    createdAtMs: Date.now(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return syncPublicTopSponsors(eventId);
+}
+
+export async function updateEventSponsor(eventId, sponsorId, sponsorData) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  const hasAmount = Boolean(sponsorData.hasAmount);
+  const hasItems = Boolean(sponsorData.hasItems);
+  await updateDoc(doc(db, 'events', eventId, 'sponsors', sponsorId), {
+    name: String(sponsorData.name || '').trim(),
+    phone: String(sponsorData.phone || '').trim(),
+    hasAmount,
+    amount: hasAmount ? Math.max(0, Number(sponsorData.amount) || 0) : 0,
+    hasItems,
+    items: hasItems ? String(sponsorData.items || '').trim() : '',
+    updatedAt: serverTimestamp(),
+  });
+  return syncPublicTopSponsors(eventId);
+}
+
+export async function deleteEventSponsor(eventId, sponsorId) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  await deleteDoc(doc(db, 'events', eventId, 'sponsors', sponsorId));
+  return syncPublicTopSponsors(eventId);
+}
