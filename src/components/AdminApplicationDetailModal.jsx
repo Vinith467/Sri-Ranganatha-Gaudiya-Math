@@ -316,7 +316,7 @@ export function AdminApplicationDetailModal({
                 <p>{app.address || '—'}</p>
               </div>
               <div>
-                <small>2. Father&apos;s / Mother&apos;s / Husband&apos;s Name</small>
+                <small>2. Father&apos;s / Mother&apos;s / Husband&apos;s / Other Name</small>
                 <p>
                   {app.declaration?.relationType || ''} {app.guardianName || '—'}
                 </p>
@@ -517,7 +517,7 @@ export function AdminApplicationDetailModal({
                     </select>
                   </label>
                   <label className="field-group">
-                    <span>Father / Mother / Husband Name</span>
+                    <span>Father / Mother / Husband / Other Name</span>
                     <input
                       type="text"
                       value={draft.guardianName}
