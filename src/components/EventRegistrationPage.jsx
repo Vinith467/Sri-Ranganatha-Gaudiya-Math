@@ -464,6 +464,7 @@ export function EventRegistrationPage({ event, onBack }) {
                       <option value="S/o">S/o</option>
                       <option value="D/o">D/o</option>
                       <option value="W/o">W/o</option>
+                      <option value="C/o">C/o</option>
                     </select>
                   </label>
                   <label className="field-group">
