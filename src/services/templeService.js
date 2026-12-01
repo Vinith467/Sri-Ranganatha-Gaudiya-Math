@@ -1,0 +1,84 @@
+import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '../lib/firebase';
+import {
+  DEFAULT_DARSHAN_SCHEDULE,
+  DEFAULT_EVENTS,
+  DEFAULT_GALLERY_ITEMS,
+  DEFAULT_LINEAGE_ERAS,
+  DEFAULT_MATH_EVENTS,
+  DEFAULT_SITE_INFO,
+  DEFAULT_SEVA_OPTIONS,
+} from '../data/templeContent';
+
+/**
+ * Loads landing page content from Firestore when configured.
+ * Gracefully falls back to built-in default content when Firebase env vars
+ * are missing or collections have not yet been seeded.
+ */
+export async function fetchLandingPageData() {
+  if (!isFirebaseConfigured || !db) {
+    return {
+      source: 'local-defaults',
+      siteInfo: DEFAULT_SITE_INFO,
+      lineageEras: DEFAULT_LINEAGE_ERAS,
+      schedule: DEFAULT_DARSHAN_SCHEDULE,
+      mathEvents: DEFAULT_MATH_EVENTS,
+      festivals: DEFAULT_EVENTS,
+      sevaOptions: DEFAULT_SEVA_OPTIONS,
+      gallery: DEFAULT_GALLERY_ITEMS,
+    };
+  }
+
+  try {
+    const [siteSnap, scheduleSnap, eventsSnap, sevaSnap, gallerySnap] = await Promise.all([
+      getDoc(doc(db, 'site_config', 'landing')),
+      getDocs(query(collection(db, 'darshan_schedule'), orderBy('minutesFromMidnight', 'asc'))),
+      getDocs(collection(db, 'events')),
+      getDocs(collection(db, 'seva_options')),
+      getDocs(collection(db, 'gallery')),
+    ]);
+
+    const siteInfo = siteSnap.exists()
+      ? { ...DEFAULT_SITE_INFO, ...siteSnap.data() }
+      : DEFAULT_SITE_INFO;
+
+    const schedule = !scheduleSnap.empty
+      ? scheduleSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      : DEFAULT_DARSHAN_SCHEDULE;
+
+    const mathEvents = !eventsSnap.empty
+      ? eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      : DEFAULT_MATH_EVENTS;
+
+    const sevaOptions = !sevaSnap.empty
+      ? sevaSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      : DEFAULT_SEVA_OPTIONS;
+
+    const gallery = !gallerySnap.empty
+      ? gallerySnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      : DEFAULT_GALLERY_ITEMS;
+
+    return {
+      source: 'firebase',
+      siteInfo,
+      lineageEras: DEFAULT_LINEAGE_ERAS,
+      schedule,
+      mathEvents,
+      festivals: DEFAULT_EVENTS,
+      sevaOptions,
+      gallery,
+    };
+  } catch (error) {
+    console.warn('Unable to load Firestore landing data, using defaults:', error);
+    return {
+      source: 'local-defaults',
+      siteInfo: DEFAULT_SITE_INFO,
+      lineageEras: DEFAULT_LINEAGE_ERAS,
+      schedule: DEFAULT_DARSHAN_SCHEDULE,
+      mathEvents: DEFAULT_MATH_EVENTS,
+      festivals: DEFAULT_EVENTS,
+      sevaOptions: DEFAULT_SEVA_OPTIONS,
+      gallery: DEFAULT_GALLERY_ITEMS,
+    };
+  }
+}
