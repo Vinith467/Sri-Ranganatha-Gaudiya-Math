@@ -2957,14 +2957,118 @@ img {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .math-events-grid.is-single {
+    grid-template-columns: 1fr;
+  }
+
+  .math-event-card.is-featured-horizontal {
+    grid-template-columns: 290px 1fr;
+  }
+
   .gallery-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
 @media (max-width: 760px) {
+  .top-sacred-strip {
+    padding: 0.3rem 0;
+    font-size: 0.72rem;
+  }
+
+  .top-strip-inner {
+    justify-content: center;
+    text-align: center;
+    gap: 0.2rem 0.6rem;
+  }
+
+  .nav-inner {
+    gap: 0.6rem;
+  }
+
+  .brand-link {
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1;
+  }
+
   .brand-logo-img {
-    height: 54px;
+    height: 48px;
+  }
+
+  .brand-logo-sm {
+    height: 40px;
+  }
+
+  .brand-name {
+    font-size: clamp(0.96rem, 4vw, 1.14rem);
+    line-height: 1.15;
+  }
+
+  .brand-sub {
+    font-size: 0.62rem;
+    letter-spacing: 0.05em;
+  }
+
+  .lang-toggle-btn {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .mobile-drawer ul {
+    gap: 0;
+  }
+
+  .mobile-drawer li a {
+    display: block;
+    padding: 0.65rem 0;
+    border-bottom: 1px dashed var(--border-warm);
+  }
+
+  .hero-section {
+    padding: 1.35rem 0 2.5rem;
+  }
+
+  .hero-grid {
+    gap: 1.65rem;
+  }
+
+  .hero-title {
+    font-size: clamp(1.95rem, 7.5vw, 2.45rem);
+    margin-bottom: 0.55rem;
+  }
+
+  .hero-subtitle {
+    font-size: 1.08rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .hero-description {
+    font-size: 0.94rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .hero-cta-group {
+    gap: 0.65rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .sacred-arch-frame {
+    max-width: 340px;
+    padding: 0.55rem;
+    border-radius: 26px;
+  }
+
+  .hero-arch-image {
+    border-radius: 20px;
+  }
+
+  .section {
+    padding: 2.9rem 0;
+  }
+
+  .section-header {
+    margin-bottom: 1.9rem;
   }
 
   .math-events-grid,
@@ -2990,17 +3094,70 @@ img {
     min-height: 0;
   }
 
+  .event-action-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
   .admin-auth-aside,
   .admin-auth-form-pane {
-    padding: 1.6rem 1.35rem;
+    padding: 1.5rem 1.2rem;
+  }
+
+  .reg-brand-title h1,
+  .admin-brand-group h1 {
+    font-size: 1.06rem;
   }
 
   .wizard-stepper {
     grid-template-columns: repeat(2, 1fr);
+    padding: 0.7rem 0.8rem;
+    gap: 0.55rem;
+  }
+
+  .wizard-step-label {
+    font-size: 0.76rem;
   }
 
   .wizard-card {
-    padding: 1.35rem 1.15rem;
+    padding: 1.25rem 1rem;
+    gap: 1.15rem;
+  }
+
+  .upload-drop-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .wizard-actions-bar .btn {
+    flex: 1;
+    min-width: 130px;
+  }
+
+  .excel-toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbar-select {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .toolbar-select select {
+    max-width: none;
+    flex: 1;
+  }
+
+  .toolbar-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .excel-table th.col-sticky-action,
+  .excel-table td.col-sticky-action {
+    position: static;
+    box-shadow: none;
   }
 
   .child-row {
@@ -3012,16 +3169,56 @@ img {
   }
 
   .lineage-era-card {
-    padding: 1.25rem;
-    gap: 1.25rem;
+    padding: 1.15rem;
+    gap: 1.15rem;
+  }
+
+  .lineage-era-image {
+    min-height: 0;
   }
 
   .parampara-arrow {
     display: none;
   }
 
+  .parampara-node {
+    white-space: normal;
+    text-align: center;
+    font-size: 0.74rem;
+    padding: 0.3rem 0.65rem;
+  }
+
   .schedule-row {
     grid-template-columns: 1fr;
     gap: 0.3rem;
+  }
+
+  .visit-card-panel {
+    padding: 1.5rem 1.2rem;
+  }
+
+  .footer-inner,
+  .footer-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .top-strip-meta {
+    display: none;
+  }
+
+  .brand-logo-img {
+    height: 44px;
+  }
+
+  .hero-cta-group {
+    flex-direction: column;
+  }
+
+  .hero-cta-group .btn {
+    width: 100%;
   }
 }
