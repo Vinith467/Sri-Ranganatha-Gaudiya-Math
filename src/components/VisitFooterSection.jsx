@@ -6,7 +6,7 @@ import { TilakEmblem } from './SacredMotifs';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-export function VisitFooterSection({ siteInfo, dataSource }) {
+export function VisitFooterSection({ siteInfo }) {
   const { lang } = useLanguage();
   const root = UI_TRANSLATIONS[lang];
   const t = root.visitSection;
@@ -82,30 +82,36 @@ export function VisitFooterSection({ siteInfo, dataSource }) {
       </section>
 
       <footer className="site-footer">
-        <div className="container footer-inner">
-          <div className="footer-brand">
-            <TilakEmblem size={30} />
-            <div>
-              <strong>{root.siteName}</strong>
-              <p>{t.footerSubtitle}</p>
+        <div className="container footer-shell">
+          <div className="footer-top">
+            <div className="footer-brand">
+              <img
+                src="/images/logo.png"
+                alt={root.siteName}
+                className="footer-brand-logo"
+              />
+              <div>
+                <strong>{root.siteName}</strong>
+                <p>{t.footerSubtitle}</p>
+              </div>
             </div>
+
+            <nav className="footer-links" aria-label="Footer navigation">
+              <a href="#home">{root.nav.home}</a>
+              <a href="#lineage">{root.nav.lineage}</a>
+              <a href="#events">{root.nav.events}</a>
+              <a href="#festivals">{root.nav.festivals}</a>
+              <a href="#seva">{root.nav.seva}</a>
+              <a href="#gallery">{root.nav.gallery}</a>
+              <a href="#visit">{root.nav.visit}</a>
+            </nav>
           </div>
 
-          <div className="footer-links">
-            <a href="#lineage">{root.nav.lineage}</a>
-            <a href="#events">{root.nav.events}</a>
-            <a href="#festivals">{root.nav.festivals}</a>
-            <a href="#seva">{root.nav.seva}</a>
-            <a href="#gallery">{root.nav.gallery}</a>
-          </div>
-
-          <div className="footer-meta">
+          <div className="footer-bottom">
             <span>
               © {CURRENT_YEAR} {root.siteName}. {t.copyright}
             </span>
-            <span className="data-source-pill">
-              {dataSource === 'firebase' ? t.dataConnected : t.dataPreview}
-            </span>
+            <span className="footer-invocation">{root.invocation}</span>
           </div>
         </div>
       </footer>

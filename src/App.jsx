@@ -110,10 +110,7 @@ export function App() {
         <SevaSection sevaOptions={landingData.sevaOptions} />
         <GallerySection gallery={landingData.gallery} />
       </main>
-      <VisitFooterSection
-        siteInfo={landingData.siteInfo}
-        dataSource={landingData.source}
-      />
+      <VisitFooterSection siteInfo={landingData.siteInfo} />
     </div>
   );
 }
