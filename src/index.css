@@ -2893,6 +2893,34 @@ img {
   margin-top: 0.25rem;
 }
 
+.photo-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.camera-modal-card {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.camera-stage-wrap {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.camera-video-frame {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: #1d1210;
+  border: 1px solid var(--border-warm);
+}
+
 .segmented-pills {
   display: flex;
   gap: 0.5rem;

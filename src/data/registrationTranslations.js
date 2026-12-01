@@ -14,6 +14,7 @@ export const REGISTRATION_TEXT = {
     hideBasicDetails: 'Done editing',
     choosePhotoBtn: 'Upload Photo',
     changePhotoBtn: 'Change Photo',
+    capturePhotoBtn: 'Capture Photo',
     chooseAadhaarBtn: 'Upload Image or PDF',
     changeAadhaarBtn: 'Change File',
     step1Badge: 'Step 1 of 4 • Consent & Declaration Letter',
@@ -97,8 +98,10 @@ export const REGISTRATION_TEXT = {
       surgeryQuestion: 'Have you undergone any surgery?',
       surgeryDetails: 'If Yes — Surgery Details',
       purpose: 'Purpose of the Padayatra',
-      pastPadayatraCount: 'How many times have you participated in Padayatra in the past?',
-      pastPadayatraHint: 'Enter 0 if this is your first time (used to recognize seniority).',
+      pastPadayatraCount:
+        'How many times have you participated in Padayatra under Sriranga Pavana Padayatra Samiti in the past?',
+      pastPadayatraHint:
+        'Enter 0 if this is your first Padayatra under this Samiti (used to recognize seniority).',
       seniorityLabel: 'Seniority Status',
       heardAboutUs: 'How did you get to know about us?',
       heardAboutUsPlaceholder: 'Select an option',
@@ -170,6 +173,7 @@ export const REGISTRATION_TEXT = {
     hideBasicDetails: 'ಬದಲಾವಣೆ ಮುಗಿಸಿ',
     choosePhotoBtn: 'ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
     changePhotoBtn: 'ಫೋಟೋ ಬದಲಿಸಿ',
+    capturePhotoBtn: 'ಫೋಟೋ ತೆಗೆಯಿರಿ',
     chooseAadhaarBtn: 'ಚಿತ್ರ ಅಥವಾ PDF ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
     changeAadhaarBtn: 'ಫೈಲ್ ಬದಲಿಸಿ',
     step1Badge: 'ಹಂತ 1 / 4 • ಸಮ್ಮತಿ ಮತ್ತು ಘೋಷಣಾ ಪತ್ರ',
@@ -253,8 +257,10 @@ export const REGISTRATION_TEXT = {
       surgeryQuestion: 'ನಿಮಗೆ ಯಾವುದೇ ಶಸ್ತ್ರಚಿಕಿತ್ಸೆ ಆಗಿದೆಯೇ?',
       surgeryDetails: 'ಹೌದಾದರೆ — ಶಸ್ತ್ರಚಿಕಿತ್ಸೆಯ ವಿವರಗಳು',
       purpose: 'ಪಾದಯಾತ್ರೆಯ ಉದ್ದೇಶ',
-      pastPadayatraCount: 'ಈ ಹಿಂದೆ ನೀವು ಎಷ್ಟು ಬಾರಿ ಪಾದಯಾತ್ರೆಯಲ್ಲಿ ಭಾಗವಹಿಸಿದ್ದೀರಿ?',
-      pastPadayatraHint: 'ಇದು ನಿಮ್ಮ ಮೊದಲ ಬಾರಿಯಾದರೆ 0 ಎಂದು ನಮೂದಿಸಿ (ಹಿರಿಯತ್ವವನ್ನು ಗುರುತಿಸಲು).',
+      pastPadayatraCount:
+        'ಈ ಹಿಂದೆ ಶ್ರೀರಂಗ ಪಾವನ ಪಾದಯಾತ್ರಾ ಸಮಿತಿಯಡಿಯಲ್ಲಿ ಎಷ್ಟು ಬಾರಿ ಪಾದಯಾತ್ರೆಯಲ್ಲಿ ಭಾಗವಹಿಸಿದ್ದೀರಿ?',
+      pastPadayatraHint:
+        'ಈ ಸಮಿತಿಯಡಿಯಲ್ಲಿ ಇದು ನಿಮ್ಮ ಮೊದಲ ಬಾರಿಯಾದರೆ 0 ಎಂದು ನಮೂದಿಸಿ (ಹಿರಿಯತ್ವವನ್ನು ಗುರುತಿಸಲು).',
       seniorityLabel: 'ಹಿರಿಯತ್ವದ ಮಟ್ಟ',
       heardAboutUs: 'ನಮ್ಮ ಮಠ / ಪಾದಯಾತ್ರೆಯ ಬಗ್ಗೆ ನಿಮಗೆ ಹೇಗೆ ತಿಳಿಯಿತು?',
       heardAboutUsPlaceholder: 'ಒಂದು ಆಯ್ಕೆಯನ್ನು ಆರಿಸಿ',

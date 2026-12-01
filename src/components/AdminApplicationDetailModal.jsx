@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Camera,
   ExternalLink,
   FileText,
   Pencil,
@@ -16,6 +17,7 @@ import {
   updateApplicationOfficeReview,
   updateEventApplication,
 } from '../services/eventService';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 const HEARD_OPTIONS = [
   'Math / Temple Visit',
@@ -42,6 +44,7 @@ export function AdminApplicationDetailModal({
   const [officeReasons, setOfficeReasons] = useState(app.officeReasons || '');
 
   const [newPhotoFile, setNewPhotoFile] = useState(null);
+  const [showAdminCamera, setShowAdminCamera] = useState(false);
   const [newAadhaarFile, setNewAadhaarFile] = useState(null);
 
   const [draft, setDraft] = useState(() => ({
@@ -533,22 +536,32 @@ export function AdminApplicationDetailModal({
               </label>
 
               <div className="form-grid-2">
-                <label className="upload-trigger">
-                  <Upload size={15} />
-                  <span>
-                    {newPhotoFile
-                      ? newPhotoFile.name
-                      : app.photoUrl
-                        ? 'Replace Photo (Optional)'
-                        : 'Upload Photo (Optional)'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setNewPhotoFile(e.target.files?.[0] || null)}
-                    hidden
-                  />
-                </label>
+                <div className="photo-action-row">
+                  <label className="upload-trigger">
+                    <Upload size={15} />
+                    <span>
+                      {newPhotoFile
+                        ? newPhotoFile.name
+                        : app.photoUrl
+                          ? 'Replace Photo (Optional)'
+                          : 'Upload Photo (Optional)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setNewPhotoFile(e.target.files?.[0] || null)}
+                      hidden
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="upload-trigger"
+                    onClick={() => setShowAdminCamera(true)}
+                  >
+                    <Camera size={15} />
+                    <span>Capture Photo</span>
+                  </button>
+                </div>
 
                 <label className="upload-trigger">
                   <FileText size={15} />
@@ -736,7 +749,7 @@ export function AdminApplicationDetailModal({
                   />
                 </label>
                 <label className="field-group">
-                  <span>Past Padayatras Count</span>
+                  <span>Past Padayatras (under Sriranga Pavana Samiti)</span>
                   <input
                     type="number"
                     min="0"
@@ -888,6 +901,17 @@ export function AdminApplicationDetailModal({
           </form>
         )}
       </div>
+
+      {showAdminCamera && (
+        <CameraCaptureModal
+          lang="en"
+          onClose={() => setShowAdminCamera(false)}
+          onCapture={(file) => {
+            setNewPhotoFile(file);
+            setShowAdminCamera(false);
+          }}
+        />
+      )}
     </div>
   );
 }

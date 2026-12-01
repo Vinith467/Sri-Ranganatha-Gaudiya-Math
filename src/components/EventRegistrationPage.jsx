@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -29,6 +30,7 @@ import {
 } from '../lib/draftStorage';
 import { formatAadhaarInput, getPadayatriSeniority } from '../lib/padayatraHelpers';
 import { submitEventApplication } from '../services/eventService';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 function getTodayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -109,6 +111,7 @@ export function EventRegistrationPage({ event, onBack }) {
 
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
+  const [showCameraModal, setShowCameraModal] = useState(false);
   const [aadhaarFile, setAadhaarFile] = useState(null);
 
   const [form, setForm] = useState(() => ({
@@ -617,16 +620,26 @@ export function EventRegistrationPage({ event, onBack }) {
                     <div className="upload-drop-info">
                       <strong>{t.fields.photo}</strong>
                       <p>{t.fields.photoHint}</p>
-                      <label className="btn btn-outline btn-sm upload-btn-label">
-                        <Upload size={15} />
-                        <span>{photoFile ? t.changePhotoBtn : t.choosePhotoBtn}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handlePhotoChange}
-                          hidden
-                        />
-                      </label>
+                      <div className="photo-action-row">
+                        <label className="btn btn-outline btn-sm upload-btn-label">
+                          <Upload size={15} />
+                          <span>{photoFile ? t.changePhotoBtn : t.choosePhotoBtn}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handlePhotoChange}
+                            hidden
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm upload-btn-label"
+                          onClick={() => setShowCameraModal(true)}
+                        >
+                          <Camera size={15} />
+                          <span>{t.capturePhotoBtn}</span>
+                        </button>
+                      </div>
                     </div>
                     {photoPreview && (
                       <img
@@ -1208,6 +1221,19 @@ export function EventRegistrationPage({ event, onBack }) {
           )}
         </div>
       </main>
+
+      {showCameraModal && (
+        <CameraCaptureModal
+          lang={lang}
+          onClose={() => setShowCameraModal(false)}
+          onCapture={(file, dataUrl) => {
+            setPhotoFile(file);
+            setPhotoPreview(dataUrl);
+            saveDraftFile(event.id, 'photo', file);
+            setShowCameraModal(false);
+          }}
+        />
+      )}
     </div>
   );
 }
