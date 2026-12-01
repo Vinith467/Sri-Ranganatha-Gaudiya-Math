@@ -1,6 +1,6 @@
 export const UI_TRANSLATIONS = {
   en: {
-    siteName: 'Sri Ranganatha Gaudiya Math',
+    siteName: 'Sri Ranganatha Gaudiya Mutt',
     brandSub: 'Gaudiya Vaishnava Sanctuary',
     invocation: 'Sri Guru Gaurangau Jayatah',
     morningLabel: 'Morning',
@@ -19,7 +19,7 @@ export const UI_TRANSLATIONS = {
     hero: {
       tagline: 'A Sanctuary of Gaudiya Vaishnava Devotion, Harinam Sankirtan & Vedic Wisdom',
       description:
-        'Dedicated to the teachings of Sri Chaitanya Mahaprabhu and the sacred Rupanuga Guru-Parampara, Sri Ranganatha Gaudiya Math welcomes devotees and seekers for daily darshan, kirtan, Bhagavatam discourses, and selfless seva.',
+        'Dedicated to the teachings of Sri Chaitanya Mahaprabhu and the sacred Rupanuga Guru-Parampara, Sri Ranganatha Gaudiya Mutt welcomes devotees and seekers for daily darshan, kirtan, Bhagavatam discourses, and selfless seva.',
       ctaEvents: 'Explore Events & Register',
       ctaSeva: 'Explore Seva & Offerings',
       darshanOpen: 'Temple Darshan Open Now',
@@ -33,7 +33,7 @@ export const UI_TRANSLATIONS = {
     },
     eventsSection: {
       kicker: 'Gatherings & Registrations',
-      title: 'Upcoming Math Events',
+      title: 'Upcoming Mutt Events',
       lead: 'Click any event below to review the consent guidelines and submit your registration application.',
       registerBtn: 'Register / Apply Now',
       closedBtn: 'Registration Closed',
@@ -67,7 +67,7 @@ export const UI_TRANSLATIONS = {
     },
     visitSection: {
       kicker: 'Plan Your Visit',
-      title: 'Visit Sri Ranganatha Gaudiya Math',
+      title: 'Visit Sri Ranganatha Gaudiya Mutt',
       lead: 'Whether coming for quiet morning japa, evening Gaura Arati, or Sunday Maha-Prasadam, our doors are open to all sincere seekers.',
       addressLabel: 'Temple Address',
       hoursLabel: 'Darshan Hours',

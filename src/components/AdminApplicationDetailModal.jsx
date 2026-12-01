@@ -20,7 +20,7 @@ import {
 import { CameraCaptureModal } from './CameraCaptureModal';
 
 const HEARD_OPTIONS = [
-  'Math / Temple Visit',
+  'Mutt / Temple Visit',
   'Senior Padayatri / Devotee',
   'Friends / Family',
   'WhatsApp / Social Media',

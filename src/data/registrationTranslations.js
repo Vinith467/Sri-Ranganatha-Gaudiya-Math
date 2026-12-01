@@ -33,7 +33,7 @@ export const REGISTRATION_TEXT = {
     declPhoneLabel: 'Phone Number',
     declDateLabel: 'Date',
     declBody1:
-      'I am participating, of my own free will and with the permission of my family, in the Annual Dhanurmasa Tirupati Tirumala Maha Padayatra conducted under the Sriranga Pavana Padayatra Seva Samiti of the Sriranganatha Gaudiya Matha Abhivruddhi Seva Samiti (Regd.). I have completely read, understood, agreed to, and signed the rules to be followed during the said padayatra, the situations that may arise during the padayatra, and the terms and conditions mentioned in the registration application form. During the padayatra, if for any reason I encounter a road accident, ill health, mishap, etc., resulting in any kind of untoward incident, injuries, death, or suffering, I alone shall be completely responsible. Neither the Padayatra Samiti nor the Matha shall be held responsible in any way, either for the cause or for any compensation. I also take full responsibility for bringing and managing the necessary medicines and essentials related to my health.',
+      'I am participating, of my own free will and with the permission of my family, in the Annual Dhanurmasa Tirupati Tirumala Maha Padayatra conducted under the Sriranga Pavana Padayatra Seva Samiti of the Sriranganatha Gaudiya Mutt Abhivruddhi Seva Samiti (Regd.). I have completely read, understood, agreed to, and signed the rules to be followed during the said padayatra, the situations that may arise during the padayatra, and the terms and conditions mentioned in the registration application form. During the padayatra, if for any reason I encounter a road accident, ill health, mishap, etc., resulting in any kind of untoward incident, injuries, death, or suffering, I alone shall be completely responsible. Neither the Padayatra Samiti nor the Mutt shall be held responsible in any way, either for the cause or for any compensation. I also take full responsibility for bringing and managing the necessary medicines and essentials related to my health.',
     declBody2:
       'Therefore, if any unpleasant accidental events such as an accident, ill health, etc., occur, the Committee shall not be responsible to me or my family members for such incidents, and we shall not be eligible for any kind of compensation, etc. Instead, I hereby declare that I will be personally responsible. I make this declaration on behalf of myself and also on behalf of my family members.',
     declBody3:
@@ -118,7 +118,7 @@ export const REGISTRATION_TEXT = {
       heardAboutUsPlaceholder: 'Select an option',
       heardAboutUsOther: 'Please specify source',
       heardAboutUsOptions: [
-        { value: 'Math / Temple Visit', label: 'Math / Temple Visit' },
+        { value: 'Mutt / Temple Visit', label: 'Mutt / Temple Visit' },
         { value: 'Senior Padayatri / Devotee', label: 'Senior Padayatri / Devotee' },
         { value: 'Friends / Family', label: 'Friends / Family' },
         { value: 'WhatsApp / Social Media', label: 'WhatsApp / Social Media' },
@@ -137,15 +137,15 @@ export const REGISTRATION_TEXT = {
       submitting: 'Uploading documents & submitting...',
     },
     rulesList: [
-      'Selected padayatris must register their names along with the prescribed fee at the Sriranga Pavana Padayatra Samiti between October 1 and November 1. Those who come after the Deeksha on November 1 will not be allowed to participate in the padayatra. Submit the filled application form along with the prescribed fee at the Matha address and obtain a proper receipt.',
-      'Address: Sri Ranganatha Gaudiya Matha, Near Nrityagram, Hesaraghatta, Bengaluru. Phone: 7353734666 / 9342992290.',
-      'During the yatra, as per the tradition of the Matha, men, women, and children must be present in the attire prescribed by the committee when going for darshan of the Lord and while partaking of prasada (men: white panche/dhoti, kurta, jubba, towel; women: saree or churidar).',
+      'Selected padayatris must register their names along with the prescribed fee at the Sriranga Pavana Padayatra Samiti between October 1 and November 1. Those who come after the Deeksha on November 1 will not be allowed to participate in the padayatra. Submit the filled application form along with the prescribed fee at the Mutt address and obtain a proper receipt.',
+      'Address: Sri Ranganatha Gaudiya Mutt, Near Nrityagram, Hesaraghatta, Bengaluru. Phone: 7353734666 / 9342992290.',
+      'During the yatra, as per the tradition of the Mutt, men, women, and children must be present in the attire prescribed by the committee when going for darshan of the Lord and while partaking of prasada (men: white panche/dhoti, kurta, jubba, towel; women: saree or churidar).',
       'Pilgrims must bring their own plate and tumbler for breakfast and prasada. Priority should be given to elders, women, and children during prasada and at night-stay locations.',
-      'Pilgrims themselves are responsible for any accidental mishaps or loss of life occurring during the yatra. The Committee (Matha) is not responsible for any reason.',
+      'Pilgrims themselves are responsible for any accidental mishaps or loss of life occurring during the yatra. The Committee (Mutt) is not responsible for any reason.',
       'Proper receipts must be obtained for money and items voluntarily donated by yatra donors.',
       'Interested padayatris participating in the padayatra will be covered under life insurance.',
       'The Sriranga Pavana Padayatra Samiti will select the registered candidates through an interview.',
-      'The decision of the Committee (Matha) shall be final for all matters.',
+      'The decision of the Committee (Mutt) shall be final for all matters.',
       'If, for any reason, there is a power outage, water shortage, or a delay/change in the timings of morning breakfast, afternoon, or night prasada, all padayatris are requested to cooperate during such times.',
     ],
     selfDeclList: [
@@ -288,7 +288,7 @@ export const REGISTRATION_TEXT = {
       heardAboutUsPlaceholder: 'ಒಂದು ಆಯ್ಕೆಯನ್ನು ಆರಿಸಿ',
       heardAboutUsOther: 'ದಯವಿಟ್ಟು ಮೂಲವನ್ನು ತಿಳಿಸಿ',
       heardAboutUsOptions: [
-        { value: 'Math / Temple Visit', label: 'ಮಠ / ಮಂದಿರ ಭೇಟಿ' },
+        { value: 'Mutt / Temple Visit', label: 'ಮಠ / ಮಂದಿರ ಭೇಟಿ' },
         { value: 'Senior Padayatri / Devotee', label: 'ಹಿರಿಯ ಪಾದಯಾತ್ರಿ / ಭಕ್ತರು' },
         { value: 'Friends / Family', label: 'ಸ್ನೇಹಿತರು / ಕುಟುಂಬದವರು' },
         { value: 'WhatsApp / Social Media', label: 'ವಾಟ್ಸಾಪ್ / ಸಾಮಾಜಿಕ ಜಾಲತಾಣ' },

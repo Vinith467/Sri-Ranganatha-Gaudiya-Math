@@ -23,7 +23,7 @@ export function HeroSection({ siteInfo }) {
       <div className="hero-top-banner">
         <img
           src="/images/hero1.webp"
-          alt="Pancha-Tattva Harinam Sankirtan at Sri Ranganatha Gaudiya Math"
+          alt="Pancha-Tattva Harinam Sankirtan at Sri Ranganatha Gaudiya Mutt"
           className="hero-top-banner-img"
           loading="eager"
           fetchPriority="high"

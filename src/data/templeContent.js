@@ -1,14 +1,14 @@
 export const DEFAULT_SITE_INFO = {
-  name: 'Sri Ranganatha Gaudiya Math',
+  name: 'Sri Ranganatha Gaudiya Mutt',
   sanskritInvocation: 'Sri Guru Gaurangau Jayatah',
   tagline: 'A Sanctuary of Gaudiya Vaishnava Devotion, Harinam Sankirtan & Vedic Wisdom',
   heroDescription:
-    'Dedicated to the teachings of Sri Chaitanya Mahaprabhu and the sacred Rupanuga Guru-Parampara, Sri Ranganatha Gaudiya Math welcomes devotees and seekers for daily darshan, kirtan, Bhagavatam discourses, and selfless seva.',
+    'Dedicated to the teachings of Sri Chaitanya Mahaprabhu and the sacred Rupanuga Guru-Parampara, Sri Ranganatha Gaudiya Mutt welcomes devotees and seekers for daily darshan, kirtan, Bhagavatam discourses, and selfless seva.',
   heroImagePublicId: '/images/hero-banner.webp',
-  heroImageAlt: 'Sri Gaura-Nitai Harinam Sankirtan at Sri Ranganatha Gaudiya Math',
-  address: 'Sri Ranganatha Gaudiya Matha, Near Nrityagram, Hesaraghatta, Bengaluru',
+  heroImageAlt: 'Sri Gaura-Nitai Harinam Sankirtan at Sri Ranganatha Gaudiya Mutt',
+  address: 'Sri Ranganatha Gaudiya Mutt, Near Nrityagram, Hesaraghatta, Bengaluru',
   phone: '7353734666 / 9342992290',
-  email: 'contact@sriranganathagaudiyamath.org',
+  email: 'contact@sriranganathagaudiyamutt.org',
   morningHours: '4:30 AM – 12:30 PM',
   eveningHours: '4:30 PM – 8:45 PM',
   dailyQuote: {
@@ -27,7 +27,7 @@ export const DEFAULT_LINEAGE_INTRO = {
     'Madhvacharya (13th Century)',
     'Madhavendra Puri (15th Century)',
     'Chaitanya Mahaprabhu (1486–1534)',
-    'Gaudiya Math & Global Lineage',
+    'Gaudiya Mutt & Global Lineage',
   ],
 };
 
@@ -106,17 +106,17 @@ export const DEFAULT_LINEAGE_ERAS = [
     periodLabel: '19th–20th Centuries',
     title: 'Modern Renaissance and Global Spread (19th–20th Centuries)',
     imagePublicId: '/images/4.webp',
-    imageAlt: 'Bhaktivinoda Thakura, Bhaktisiddhanta Sarasvati Thakura, and Gaudiya Math',
-    imageTitle: 'Modern Renaissance & Gaudiya Math',
-    imageSubtitle: 'Bhaktivinoda Thakura & Gaudiya Math',
+    imageAlt: 'Bhaktivinoda Thakura, Bhaktisiddhanta Sarasvati Thakura, and Gaudiya Mutt',
+    imageTitle: 'Modern Renaissance & Gaudiya Mutt',
+    imageSubtitle: 'Bhaktivinoda Thakura & Gaudiya Mutt',
     points: [
       {
         heading: 'Bhaktivinoda Thakura (1838–1914)',
         text: "A Bengali magistrate and prolific writer, he revitalized the tradition by recovering neglected texts, identifying Chaitanya's birthplace in Mayapur, and presenting Gaudiya philosophy to modern audiences.",
       },
       {
-        heading: 'Gaudiya Math & ISKCON',
-        text: 'His son, Bhaktisiddhanta Sarasvati Thakura, founded the Gaudiya Math in 1920 to establish modern temples and printing presses across India. Later, his disciple A. C. Bhaktivedanta Swami Prabhupada founded ISKCON in New York in 1966, spreading Gaudiya Vaishnavism globally.',
+        heading: 'Gaudiya Mutt & ISKCON',
+        text: 'His son, Bhaktisiddhanta Sarasvati Thakura, founded the Gaudiya Mutt in 1920 to establish modern temples and printing presses across India. Later, his disciple A. C. Bhaktivedanta Swami Prabhupada founded ISKCON in New York in 1966, spreading Gaudiya Vaishnavism globally.',
       },
     ],
   },
@@ -182,7 +182,7 @@ export const DEFAULT_MATH_EVENTS = [
     dateLabelKn: 'ನೋಂದಣಿ: ಅಕ್ಟೋಬರ್ 1 – ನವೆಂಬರ್ 1',
     timeLabel: 'Deeksha: Nov 1 • Sriranga Pavana Padayatra Samiti',
     timeLabelKn: 'ದೀಕ್ಷೆ: ನವೆಂಬರ್ 1 • ಶ್ರೀರಂಗ ಪಾವನ ಪಾದಯಾತ್ರಾ ಸಮಿತಿ',
-    location: 'Sri Ranganatha Gaudiya Matha, Hesaraghatta, Bengaluru',
+    location: 'Sri Ranganatha Gaudiya Mutt, Hesaraghatta, Bengaluru',
     locationKn: 'ಶ್ರೀ ರಂಗನಾಥ ಗೌಡೀಯ ಮಠ, ಹೆಸರಘಟ್ಟ, ಬೆಂಗಳೂರು',
     description:
       'Walk of Devotion towards Liberation conducted by Sriranga Pavana Padayatra Seva Samiti. Click to review the Declaration Letter and submit your online Padayatra application.',
@@ -218,11 +218,11 @@ export const DEFAULT_EVENTS = [
   },
   {
     id: 'mahotsav',
-    title: 'Sri Gaura Purnima & Annual Math Mahotsav',
+    title: 'Sri Gaura Purnima & Annual Mutt Mahotsav',
     category: 'Mahotsav',
     dateLabel: 'Upcoming Festival Calendar',
     timeLabel: 'Full Day Abhisheka & Feast',
-    location: 'Sri Ranganatha Gaudiya Math',
+    location: 'Sri Ranganatha Gaudiya Mutt',
     description:
       'Grand Maha-Abhisheka, pushpanjali, kirtan mela, and special discourses by senior Vaishnava sannyasis.',
     imagePublicId: 'sri-ranganatha-gaudiya-math/mahotsav',
@@ -251,8 +251,8 @@ export const DEFAULT_SEVA_OPTIONS = [
     title: 'Vedic Grantha & Ashram Seva',
     subtitle: 'Support temple upkeep & scriptures',
     description:
-      'Contribute toward maintaining the Math, guest ashram facilities, and printing Gaudiya Vaishnava literature.',
-    suggestedLabel: 'Math Maintenance',
+      'Contribute toward maintaining the Mutt, guest ashram facilities, and printing Gaudiya Vaishnava literature.',
+    suggestedLabel: 'Mutt Maintenance',
   },
 ];
 

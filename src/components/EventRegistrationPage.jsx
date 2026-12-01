@@ -361,7 +361,7 @@ export function EventRegistrationPage({ event, onBack }) {
             <div className="reg-brand-title">
               <img
                 src="/images/logo.png"
-                alt="Sri Ranganatha Gaudiya Math"
+                alt="Sri Ranganatha Gaudiya Mutt"
                 className="brand-logo-img brand-logo-sm"
               />
               <div>

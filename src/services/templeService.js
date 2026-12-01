@@ -9,6 +9,10 @@ import {
   DEFAULT_SITE_INFO,
   DEFAULT_SEVA_OPTIONS,
 } from '../data/templeContent';
+import {
+  normalizeEventMuttFields,
+  normalizeMuttSpelling,
+} from '../lib/padayatraHelpers';
 
 /**
  * Loads landing page content from Firestore when configured.
@@ -38,16 +42,25 @@ export async function fetchLandingPageData() {
       getDocs(collection(db, 'gallery')),
     ]);
 
-    const siteInfo = siteSnap.exists()
+    const rawSiteInfo = siteSnap.exists()
       ? { ...DEFAULT_SITE_INFO, ...siteSnap.data() }
       : DEFAULT_SITE_INFO;
+
+    const siteInfo = {
+      ...rawSiteInfo,
+      name: normalizeMuttSpelling(rawSiteInfo.name),
+      tagline: normalizeMuttSpelling(rawSiteInfo.tagline),
+      heroDescription: normalizeMuttSpelling(rawSiteInfo.heroDescription),
+      heroImageAlt: normalizeMuttSpelling(rawSiteInfo.heroImageAlt),
+      address: normalizeMuttSpelling(rawSiteInfo.address),
+    };
 
     const schedule = !scheduleSnap.empty
       ? scheduleSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
       : DEFAULT_DARSHAN_SCHEDULE;
 
     const mathEvents = !eventsSnap.empty
-      ? eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      ? eventsSnap.docs.map((d) => normalizeEventMuttFields({ id: d.id, ...d.data() }))
       : DEFAULT_MATH_EVENTS;
 
     const sevaOptions = !sevaSnap.empty

@@ -37,3 +37,25 @@ export function formatAadhaarInput(value) {
   const digits = String(value || '').replace(/\D/g, '').slice(0, 12);
   return digits.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
 }
+
+/**
+ * Normalizes any legacy "Math", "Matha", or "Matt" English spelling in stored text to "Mutt".
+ */
+export function normalizeMuttSpelling(text) {
+  if (typeof text !== 'string' || !text) return text;
+  return text
+    .replace(/\b(Matha|Math|Matt)\b/g, 'Mutt')
+    .replace(/\b(matha|math|matt)\b/g, 'mutt');
+}
+
+export function normalizeEventMuttFields(evt) {
+  if (!evt || typeof evt !== 'object') return evt;
+  return {
+    ...evt,
+    title: normalizeMuttSpelling(evt.title),
+    dateLabel: normalizeMuttSpelling(evt.dateLabel),
+    timeLabel: normalizeMuttSpelling(evt.timeLabel),
+    location: normalizeMuttSpelling(evt.location),
+    description: normalizeMuttSpelling(evt.description),
+  };
+}

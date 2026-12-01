@@ -533,11 +533,11 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
           <div className="admin-brand-group">
             <img
               src="/images/logo.png"
-              alt="Sri Ranganatha Gaudiya Math"
+              alt="Sri Ranganatha Gaudiya Mutt"
               className="brand-logo-img brand-logo-sm"
             />
             <div>
-              <span className="admin-brand-kicker">Sri Ranganatha Gaudiya Math</span>
+              <span className="admin-brand-kicker">Sri Ranganatha Gaudiya Mutt</span>
               <h1>Events &amp; Applications Admin Portal</h1>
             </div>
           </div>
@@ -587,7 +587,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
 
                 <h2>Sacred Seva &amp; Event Administration</h2>
                 <p className="auth-aside-lead">
-                  Manage Math events, review devotee consent declarations, and inspect Padayatra
+                  Manage Mutt events, review devotee consent declarations, and inspect Padayatra
                   applications in a unified workspace.
                 </p>
 
@@ -633,7 +633,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
                       <input
                         type="email"
                         required
-                        placeholder="admin@sriranganathagaudiyamath.org"
+                        placeholder="admin@sriranganathagaudiyamutt.org"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                       />

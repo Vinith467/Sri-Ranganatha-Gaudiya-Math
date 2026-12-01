@@ -1,4 +1,4 @@
-# Sri Ranganatha Gaudiya Math Website
+# Sri Ranganatha Gaudiya Mutt Website
 
 React + Vite landing page configured for **Firebase** (Firestore + Auth) and **Cloudinary** image delivery.
 

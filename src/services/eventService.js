@@ -10,6 +10,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
+import { normalizeEventMuttFields } from '../lib/padayatraHelpers';
 
 export async function createMathEvent(eventPayload) {
   if (!isFirebaseConfigured || !db) {
@@ -39,7 +40,7 @@ export async function deleteMathEvent(eventId) {
 export async function fetchAllMathEvents() {
   if (!isFirebaseConfigured || !db) return [];
   const snap = await getDocs(collection(db, 'events'));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs.map((d) => normalizeEventMuttFields({ id: d.id, ...d.data() }));
 }
 
 export async function submitEventApplication(eventId, applicationData) {
