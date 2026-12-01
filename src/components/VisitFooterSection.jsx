@@ -52,7 +52,9 @@ export function VisitFooterSection({ siteInfo, dataSource }) {
                 <Mail size={20} />
                 <div>
                   <strong>{t.emailLabel}</strong>
-                  <p>{siteInfo.email}</p>
+                  <p>
+                    <a href={`mailto:${siteInfo.email}`}>{siteInfo.email}</a>
+                  </p>
                 </div>
               </div>
             </div>

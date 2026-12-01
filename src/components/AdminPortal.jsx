@@ -633,7 +633,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
                       <input
                         type="email"
                         required
-                        placeholder="admin@sriranganathagaudiyamutt.org"
+                        placeholder="sriranganathagaudiyamath@gmail.com"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                       />

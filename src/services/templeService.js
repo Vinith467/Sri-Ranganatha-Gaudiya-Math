@@ -46,6 +46,13 @@ export async function fetchLandingPageData() {
       ? { ...DEFAULT_SITE_INFO, ...siteSnap.data() }
       : DEFAULT_SITE_INFO;
 
+    const normalizedEmail =
+      !rawSiteInfo.email ||
+      rawSiteInfo.email === 'contact@sriranganathagaudiyamath.org' ||
+      rawSiteInfo.email === 'contact@sriranganathagaudiyamutt.org'
+        ? DEFAULT_SITE_INFO.email
+        : rawSiteInfo.email;
+
     const siteInfo = {
       ...rawSiteInfo,
       name: normalizeMuttSpelling(rawSiteInfo.name),
@@ -53,6 +60,7 @@ export async function fetchLandingPageData() {
       heroDescription: normalizeMuttSpelling(rawSiteInfo.heroDescription),
       heroImageAlt: normalizeMuttSpelling(rawSiteInfo.heroImageAlt),
       address: normalizeMuttSpelling(rawSiteInfo.address),
+      email: normalizedEmail,
     };
 
     const schedule = !scheduleSnap.empty

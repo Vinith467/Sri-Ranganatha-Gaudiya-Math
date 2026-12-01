@@ -1120,9 +1120,19 @@ img {
   margin-bottom: 0.2rem;
 }
 
+.contact-item > div {
+  min-width: 0;
+}
+
 .contact-item p {
   font-size: 0.86rem;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.contact-item p a:hover {
+  color: var(--maroon);
+  text-decoration: underline;
 }
 
 .visit-card-panel {

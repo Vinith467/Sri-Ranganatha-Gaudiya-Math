@@ -8,7 +8,7 @@ export const DEFAULT_SITE_INFO = {
   heroImageAlt: 'Sri Gaura-Nitai Harinam Sankirtan at Sri Ranganatha Gaudiya Mutt',
   address: 'Sri Ranganatha Gaudiya Mutt, Near Nrityagram, Hesaraghatta, Bengaluru',
   phone: '7353734666 / 9342992290',
-  email: 'contact@sriranganathagaudiyamutt.org',
+  email: 'sriranganathagaudiyamath@gmail.com',
   morningHours: '4:30 AM – 12:30 PM',
   eveningHours: '4:30 PM – 8:45 PM',
   dailyQuote: {
