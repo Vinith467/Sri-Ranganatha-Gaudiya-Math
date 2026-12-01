@@ -778,10 +778,11 @@ export function EventRegistrationPage({ event, onBack }) {
                         setForm({ ...form, familyConsentRelation: e.target.value })
                       }
                     >
-                      <option value="Father">Father</option>
-                      <option value="Mother">Mother</option>
-                      <option value="Husband">Husband</option>
-                      <option value="Wife">Wife</option>
+                      {t.fields.familyRelationOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 </div>

@@ -269,7 +269,7 @@ img {
   gap: 0.75rem;
 }
 
-.mobile-drawer a {
+.mobile-drawer li a {
   font-weight: 500;
   color: var(--maroon-deep);
 }

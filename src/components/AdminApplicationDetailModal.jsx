@@ -623,6 +623,10 @@ export function AdminApplicationDetailModal({
                     <option value="Mother">Mother</option>
                     <option value="Husband">Husband</option>
                     <option value="Wife">Wife</option>
+                    <option value="Sister">Sister</option>
+                    <option value="Brother">Brother</option>
+                    <option value="Grandfather">Grandfather</option>
+                    <option value="Grandmother">Grandmother</option>
                   </select>
                 </label>
                 <label className="field-group">
