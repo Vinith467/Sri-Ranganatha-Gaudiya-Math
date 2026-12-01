@@ -22,9 +22,12 @@ export function HeroSection({ siteInfo }) {
     <section id="home" className="hero-wrapper">
       <div className="hero-top-banner">
         <img
-          src="/images/hero1.png"
+          src="/images/hero1.webp"
           alt="Pancha-Tattva Harinam Sankirtan at Sri Ranganatha Gaudiya Math"
           className="hero-top-banner-img"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
         />
       </div>
 
@@ -78,6 +81,7 @@ export function HeroSection({ siteInfo }) {
               alt={siteInfo.heroImageAlt}
               width={900}
               height={1100}
+              priority
               className="hero-arch-image"
               fallbackTitle={t.hero.fallbackTitle}
               fallbackSubtitle={t.hero.fallbackSubtitle}

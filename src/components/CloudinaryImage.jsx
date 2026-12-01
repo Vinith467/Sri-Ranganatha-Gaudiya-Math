@@ -12,6 +12,8 @@ export function CloudinaryImage({
   width = 900,
   height = 700,
   className = '',
+  priority = false,
+  eager = false,
   fallbackSrc,
   fallbackTitle,
   fallbackSubtitle,
@@ -39,7 +41,9 @@ export function CloudinaryImage({
     <img
       src={activeSrc}
       alt={alt}
-      loading="lazy"
+      loading={priority || eager ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      decoding="async"
       onError={() => setFailedSrc(activeSrc)}
       className={className}
     />

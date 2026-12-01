@@ -51,6 +51,7 @@ export function EventsSection({ events = [], onSelectEvent }) {
                       alt={title}
                       width={800}
                       height={450}
+                      eager
                       className="event-image"
                       fallbackTitle={title}
                       fallbackSubtitle={dateLabel}

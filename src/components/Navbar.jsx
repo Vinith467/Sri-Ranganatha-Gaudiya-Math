@@ -40,7 +40,13 @@ export function Navbar({ siteInfo, onOpenAdmin }) {
       <nav className="main-nav" aria-label="Main Navigation">
         <div className="container nav-inner">
           <a href="#home" className="brand-link" onClick={() => setMobileOpen(false)}>
-            <img src="/images/logo.png" alt={t.siteName} className="brand-logo-img" />
+            <img
+              src="/images/logo.png"
+              alt={t.siteName}
+              className="brand-logo-img"
+              loading="eager"
+              fetchPriority="high"
+            />
             <div className="brand-text">
               <span className="brand-name">{t.siteName}</span>
               <span className="brand-sub">{t.brandSub}</span>

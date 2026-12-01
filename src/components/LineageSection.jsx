@@ -55,6 +55,7 @@ export function LineageSection({ eras = DEFAULT_LINEAGE_ERAS }) {
                       alt={era.imageAlt}
                       width={800}
                       height={620}
+                      eager
                       className="lineage-era-image"
                       fallbackTitle={imageTitle}
                       fallbackSubtitle={imageSubtitle}
