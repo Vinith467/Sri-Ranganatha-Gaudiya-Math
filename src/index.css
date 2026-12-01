@@ -2681,6 +2681,11 @@ img {
   gap: 1.35rem;
 }
 
+.wizard-stepper-wrap {
+  display: grid;
+  gap: 0.5rem;
+}
+
 .wizard-stepper {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -2690,6 +2695,48 @@ img {
   border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
   box-shadow: var(--shadow-card);
+}
+
+.wizard-step-btn {
+  background: transparent;
+  border: none;
+  padding: 0.25rem;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+.wizard-step-btn:hover {
+  opacity: 1;
+}
+
+.draft-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  padding: 0 0.35rem;
+}
+
+.draft-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: transparent;
+  border: none;
+  color: var(--maroon);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+}
+
+.draft-reset-btn:hover {
+  text-decoration: underline;
 }
 
 .wizard-step-item {

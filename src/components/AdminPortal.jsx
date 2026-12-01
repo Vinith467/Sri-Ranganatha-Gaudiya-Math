@@ -24,14 +24,12 @@ import {
   LogOut,
   Mail,
   Pencil,
-  Printer,
   Search,
   ShieldCheck,
   Table,
   Trash2,
   Upload,
   Users,
-  X,
 } from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { uploadToCloudinary } from '../lib/cloudinary';
@@ -42,9 +40,9 @@ import {
   deleteMathEvent,
   fetchAllMathEvents,
   fetchEventApplications,
-  updateApplicationOfficeReview,
   updateMathEvent,
 } from '../services/eventService';
+import { AdminApplicationDetailModal } from './AdminApplicationDetailModal';
 import { TilakEmblem } from './SacredMotifs';
 
 function isPdfDocument(app) {
@@ -95,9 +93,6 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [viewingApp, setViewingApp] = useState(null);
-  const [officeStatus, setOfficeStatus] = useState('Pending');
-  const [officeReasons, setOfficeReasons] = useState('');
-  const [savingReview, setSavingReview] = useState(false);
 
   const [newEvent, setNewEvent] = useState(EMPTY_EVENT_FORM);
   const [editingEventId, setEditingEventId] = useState(null);
@@ -417,29 +412,14 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
 
   const openApplicationDetail = (app) => {
     setViewingApp(app);
-    setOfficeStatus(app.officeStatus || 'Pending');
-    setOfficeReasons(app.officeReasons || '');
   };
 
-  const handleSaveOfficeReview = async () => {
-    if (!viewingApp || !selectedEventId) return;
-    setSavingReview(true);
-    try {
-      await updateApplicationOfficeReview(selectedEventId, viewingApp.id, {
-        officeStatus,
-        officeReasons,
-      });
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === viewingApp.id ? { ...a, officeStatus, officeReasons } : a
-        )
-      );
-      setViewingApp((prev) => (prev ? { ...prev, officeStatus, officeReasons } : prev));
-    } catch (err) {
-      setAdminNotice(err?.message || 'Failed to save office review.');
-    } finally {
-      setSavingReview(false);
-    }
+  const handleApplicationUpdated = (updatedApp) => {
+    setApplications((prev) =>
+      prev.map((a) => (a.id === updatedApp.id ? updatedApp : a))
+    );
+    setViewingApp(updatedApp);
+    setAdminNotice('Application details updated!');
   };
 
   const handleExportCsv = () => {
@@ -1190,224 +1170,15 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
         )}
       </main>
 
-      {/* Full Application Form Viewer Overlay */}
+      {/* Full Application Form Viewer & Editor Overlay */}
       {viewingApp && (
-        <div className="modal-backdrop detail-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card detail-modal-card">
-            <div className="reg-modal-header">
-              <div>
-                <span className="reg-step-pill">
-                  Application Ref: {viewingApp.applicationNo || viewingApp.id}
-                </span>
-                <h3>{viewingApp.fullName} — Padayatra Application</h3>
-              </div>
-              <div className="admin-header-actions">
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => window.print()}
-                >
-                  <Printer size={15} /> Print
-                </button>
-                <button
-                  type="button"
-                  className="modal-close-btn"
-                  onClick={() => setViewingApp(null)}
-                  aria-label="Close application view"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-            </div>
-
-            <div className="detail-scroll-body">
-              <div className="detail-top-profile">
-                {viewingApp.photoUrl && (
-                  <img
-                    src={viewingApp.photoUrl}
-                    alt={viewingApp.fullName}
-                    className="detail-stamp-photo"
-                  />
-                )}
-                <div className="detail-summary-grid">
-                  <div>
-                    <small>Full Name</small>
-                    <strong>{viewingApp.fullName}</strong>
-                  </div>
-                  <div>
-                    <small>Gender</small>
-                    <strong>{viewingApp.gender}</strong>
-                  </div>
-                  <div>
-                    <small>Phone</small>
-                    <strong>{viewingApp.phone}</strong>
-                  </div>
-                  <div>
-                    <small>Email ID</small>
-                    <strong>{viewingApp.email}</strong>
-                  </div>
-                  <div>
-                    <small>DOB / Age</small>
-                    <strong>
-                      {viewingApp.dob || '—'} ({viewingApp.age} yrs)
-                    </strong>
-                  </div>
-                  <div>
-                    <small>Aadhaar Number &amp; Document</small>
-                    <strong>{viewingApp.aadhaarNumber || 'Not entered'}</strong>
-                    {viewingApp.aadhaarUrl ? (
-                      <a
-                        href={viewingApp.aadhaarUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="aadhaar-doc-link"
-                        style={{ marginTop: '0.2rem' }}
-                      >
-                        <FileText size={14} /> Open Aadhaar <ExternalLink size={12} />
-                      </a>
-                    ) : (
-                      <span>—</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="detail-table-grid">
-                <div>
-                  <small>1. Address</small>
-                  <p>{viewingApp.address}</p>
-                </div>
-                <div>
-                  <small>2. Father&apos;s / Mother&apos;s / Husband&apos;s Name</small>
-                  <p>
-                    {viewingApp.declaration?.relationType} {viewingApp.guardianName}
-                  </p>
-                </div>
-                <div>
-                  <small>3. Education &amp; Occupation</small>
-                  <p>
-                    {viewingApp.education} • {viewingApp.occupation}
-                  </p>
-                </div>
-                <div>
-                  <small>5. Family Consent</small>
-                  <p>
-                    {viewingApp.familyConsent?.name} ({viewingApp.familyConsent?.relation}) —{' '}
-                    {viewingApp.familyConsent?.confirmed ? 'Confirmed' : 'Pending'}
-                  </p>
-                </div>
-                <div>
-                  <small>6. Details of Children</small>
-                  {viewingApp.children?.length > 0 ? (
-                    <ul className="detail-children-list">
-                      {viewingApp.children.map((c, i) => (
-                        <li key={i}>
-                          {c.name} | {c.education} | {c.occupation}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>None listed</p>
-                  )}
-                </div>
-                <div>
-                  <small>7. Emergency Contact</small>
-                  <p>
-                    {viewingApp.emergencyContact?.name} — {viewingApp.emergencyContact?.phone}
-                  </p>
-                </div>
-                <div>
-                  <small>8. Health / Illness Details</small>
-                  <p>
-                    Blood Group: <strong>{viewingApp.health?.bloodGroup}</strong> • Diabetes:{' '}
-                    <strong>{viewingApp.health?.diabetes}</strong> • High BP / Vision:{' '}
-                    <strong>{viewingApp.health?.bpOrVision}</strong>
-                  </p>
-                </div>
-                <div>
-                  <small>9. Surgical History</small>
-                  <p>
-                    {viewingApp.health?.surgeryUndergone}
-                    {viewingApp.health?.surgeryDetails
-                      ? ` — ${viewingApp.health.surgeryDetails}`
-                      : ''}
-                  </p>
-                </div>
-                <div>
-                  <small>10. Purpose, Past Padayatras &amp; Source</small>
-                  <p>
-                    Past Padayatras:{' '}
-                    <strong>
-                      {getPadayatriSeniority(viewingApp.pastPadayatraCount).count} (
-                      {getPadayatriSeniority(viewingApp.pastPadayatraCount).shortLabel})
-                    </strong>
-                    {' • '}How They Found Us:{' '}
-                    <strong>{viewingApp.heardAboutUs || '—'}</strong>
-                  </p>
-                  <p>{viewingApp.purpose}</p>
-                </div>
-                <div>
-                  <small>11. Recommendation of Senior Padayatris / Devotees</small>
-                  <p>
-                    {viewingApp.recommendation?.name || '—'}{' '}
-                    {viewingApp.recommendation?.note
-                      ? `(${viewingApp.recommendation.note})`
-                      : ''}
-                  </p>
-                </div>
-                <div>
-                  <small>Consent &amp; Self-Declaration Sign-Off</small>
-                  <p>
-                    Declaration Letter:{' '}
-                    <strong>
-                      {viewingApp.declaration?.acknowledged ? 'Acknowledged' : 'No'}
-                    </strong>{' '}
-                    ({viewingApp.declaration?.declarationDate}) • Self-Declaration Signed:{' '}
-                    <strong>{viewingApp.selfDeclarationSignOff?.signature}</strong> at{' '}
-                    {viewingApp.selfDeclarationSignOff?.place} on{' '}
-                    {viewingApp.selfDeclarationSignOff?.date}
-                  </p>
-                </div>
-              </div>
-
-              <div className="office-use-box">
-                <h5>For Office Use Only</h5>
-                <div className="form-grid-2">
-                  <label className="field-group">
-                    <span>Candidate Permission Status</span>
-                    <select
-                      value={officeStatus}
-                      onChange={(e) => setOfficeStatus(e.target.value)}
-                    >
-                      <option value="Pending">Pending Review</option>
-                      <option value="Permitted">Permitted to Participate</option>
-                      <option value="Not Permitted">Not Permitted</option>
-                    </select>
-                  </label>
-                  <label className="field-group">
-                    <span>Reasons / Office Notes</span>
-                    <input
-                      type="text"
-                      value={officeReasons}
-                      onChange={(e) => setOfficeReasons(e.target.value)}
-                      placeholder="Optional reasons or committee notes"
-                    />
-                  </label>
-                </div>
-                <div className="office-save-row">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={handleSaveOfficeReview}
-                    disabled={savingReview}
-                  >
-                    {savingReview ? 'Saving...' : 'Save Office Decision'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AdminApplicationDetailModal
+          app={viewingApp}
+          eventId={selectedEventId}
+          onClose={() => setViewingApp(null)}
+          onApplicationUpdated={handleApplicationUpdated}
+          onError={(msg) => setAdminNotice(msg)}
+        />
       )}
     </div>
   );

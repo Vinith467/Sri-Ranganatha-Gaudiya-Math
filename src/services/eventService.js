@@ -76,3 +76,13 @@ export async function updateApplicationOfficeReview(eventId, applicationId, { of
     reviewedAt: serverTimestamp(),
   });
 }
+
+export async function updateEventApplication(eventId, applicationId, updatedFields) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  await updateDoc(doc(db, 'events', eventId, 'applications', applicationId), {
+    ...updatedFields,
+    updatedAt: serverTimestamp(),
+  });
+}

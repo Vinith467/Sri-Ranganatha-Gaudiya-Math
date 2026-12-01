@@ -7,6 +7,10 @@ import {
   DEFAULT_SEVA_OPTIONS,
   DEFAULT_SITE_INFO,
 } from './data/templeContent';
+import {
+  loadActiveRegistrationEvent,
+  saveActiveRegistrationEvent,
+} from './lib/draftStorage';
 import { fetchLandingPageData } from './services/templeService';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -30,7 +34,7 @@ export function App() {
     gallery: DEFAULT_GALLERY_ITEMS,
   });
 
-  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(() => loadActiveRegistrationEvent());
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
   useEffect(() => {
@@ -42,6 +46,20 @@ export function App() {
       active = false;
     };
   }, []);
+
+  const openEventRegistration = (evt) => {
+    setSelectedEvent(evt);
+    saveActiveRegistrationEvent(evt);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeEventRegistration = () => {
+    setSelectedEvent(null);
+    saveActiveRegistrationEvent(null);
+    setTimeout(() => {
+      document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+  };
 
   const handleEventsChanged = (updatedFirestoreEvents) => {
     setLandingData((prev) => ({
@@ -67,12 +85,7 @@ export function App() {
     return (
       <EventRegistrationPage
         event={selectedEvent}
-        onBack={() => {
-          setSelectedEvent(null);
-          setTimeout(() => {
-            document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
-          }, 50);
-        }}
+        onBack={closeEventRegistration}
       />
     );
   }
@@ -91,10 +104,7 @@ export function App() {
         <LineageSection eras={landingData.lineageEras} />
         <EventsSection
           events={landingData.mathEvents}
-          onSelectEvent={(evt) => {
-            setSelectedEvent(evt);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
+          onSelectEvent={openEventRegistration}
         />
         <FestivalsSection events={landingData.festivals} />
         <SevaSection sevaOptions={landingData.sevaOptions} />

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,12 +12,21 @@ import {
   Languages,
   Plus,
   Printer,
+  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { REGISTRATION_TEXT } from '../data/registrationTranslations';
 import { uploadToCloudinary } from '../lib/cloudinary';
+import {
+  clearRegistrationDraft,
+  loadDraftFiles,
+  loadRegistrationDraft,
+  saveActiveRegistrationEvent,
+  saveDraftFile,
+  saveRegistrationDraft,
+} from '../lib/draftStorage';
 import { formatAadhaarInput, getPadayatriSeniority } from '../lib/padayatraHelpers';
 import { submitEventApplication } from '../services/eventService';
 
@@ -31,19 +40,8 @@ function generateApplicationNo() {
   return `SRGM-${yy}-${rand}`;
 }
 
-export function EventRegistrationPage({ event, onBack }) {
-  const { lang, toggleLang } = useLanguage();
-  const t = REGISTRATION_TEXT[lang];
-  const eventTitle = lang === 'kn' && event.titleKn ? event.titleKn : event.title;
-
-  const [step, setStep] = useState(1); // 1 | 2 | 3 | 4 | 'success'
-  const [errorMsg, setErrorMsg] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedAppNo, setSubmittedAppNo] = useState('');
-  const [editingBasic, setEditingBasic] = useState(false);
-  const [rulesExpanded, setRulesExpanded] = useState(true);
-
-  const [consent, setConsent] = useState({
+function getInitialConsent() {
+  return {
     fullName: '',
     relationType: 'S/o',
     guardianName: '',
@@ -52,13 +50,11 @@ export function EventRegistrationPage({ event, onBack }) {
     phone: '',
     declarationDate: getTodayIso(),
     acknowledged: false,
-  });
+  };
+}
 
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState('');
-  const [aadhaarFile, setAadhaarFile] = useState(null);
-
-  const [form, setForm] = useState({
+function getInitialForm() {
+  return {
     aadhaarNumber: '',
     gender: 'Male',
     email: '',
@@ -86,23 +82,77 @@ export function EventRegistrationPage({ event, onBack }) {
     signDate: getTodayIso(),
     digitalSignature: '',
     finalAgreed: false,
+  };
+}
+
+export function EventRegistrationPage({ event, onBack }) {
+  const { lang, toggleLang } = useLanguage();
+  const t = REGISTRATION_TEXT[lang];
+  const eventTitle = lang === 'kn' && event.titleKn ? event.titleKn : event.title;
+
+  const initialDraft = useMemo(() => loadRegistrationDraft(event.id), [event.id]);
+
+  const [step, setStep] = useState(() => {
+    const savedStep = initialDraft?.step;
+    return [1, 2, 3, 4].includes(savedStep) ? savedStep : 1;
   });
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedAppNo, setSubmittedAppNo] = useState('');
+  const [editingBasic, setEditingBasic] = useState(false);
+  const [rulesExpanded, setRulesExpanded] = useState(true);
+
+  const [consent, setConsent] = useState(() => ({
+    ...getInitialConsent(),
+    ...(initialDraft?.consent || {}),
+  }));
+
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [aadhaarFile, setAadhaarFile] = useState(null);
+
+  const [form, setForm] = useState(() => ({
+    ...getInitialForm(),
+    ...(initialDraft?.form || {}),
+  }));
+
+  // Restore any cached Photo / Aadhaar File blobs from IndexedDB on mount
+  useEffect(() => {
+    let active = true;
+    loadDraftFiles(event.id).then(({ photoFile: cachedPhoto, aadhaarFile: cachedAadhaar }) => {
+      if (!active) return;
+      if (cachedPhoto) {
+        setPhotoFile(cachedPhoto);
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (active) setPhotoPreview(String(reader.result || ''));
+        };
+        reader.readAsDataURL(cachedPhoto);
+      }
+      if (cachedAadhaar) {
+        setAadhaarFile(cachedAadhaar);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [event.id]);
+
+  // Persist draft fields + active step to localStorage whenever edited
+  useEffect(() => {
+    if (step === 'success') return;
+    saveRegistrationDraft(event.id, {
+      step,
+      consent,
+      form,
+      updatedAt: Date.now(),
+    });
+  }, [event.id, step, consent, form]);
 
   const seniorityInfo = useMemo(
     () => getPadayatriSeniority(form.pastPadayatraCount, lang),
     [form.pastPadayatraCount, lang]
   );
-
-  const isConsentReady = useMemo(() => {
-    return Boolean(
-      consent.fullName.trim() &&
-        consent.guardianName.trim() &&
-        consent.age.trim() &&
-        consent.address.trim() &&
-        consent.phone.trim() &&
-        consent.acknowledged
-    );
-  }, [consent]);
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -110,6 +160,7 @@ export function EventRegistrationPage({ event, onBack }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setPhotoFile(file);
+    saveDraftFile(event.id, 'photo', file);
     const reader = new FileReader();
     reader.onload = () => setPhotoPreview(String(reader.result || ''));
     reader.readAsDataURL(file);
@@ -119,6 +170,19 @@ export function EventRegistrationPage({ event, onBack }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setAadhaarFile(file);
+    saveDraftFile(event.id, 'aadhaar', file);
+  };
+
+  const handleClearDraft = async () => {
+    await clearRegistrationDraft(event.id);
+    setConsent(getInitialConsent());
+    setForm(getInitialForm());
+    setPhotoFile(null);
+    setPhotoPreview('');
+    setAadhaarFile(null);
+    setStep(1);
+    setErrorMsg('');
+    scrollTop();
   };
 
   const handleDobChange = (dobValue) => {
@@ -161,14 +225,6 @@ export function EventRegistrationPage({ event, onBack }) {
   const handleStep1Next = (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!isConsentReady) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಎಲ್ಲಾ ಅಗತ್ಯ ವಿವರಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ ಮತ್ತು ಸಮ್ಮತಿ ಬಾಕ್ಸ್ ಅನ್ನು ಟಿಕ್ ಮಾಡಿ.'
-          : 'Please complete all declaration fields and tick the acknowledgment checkbox.'
-      );
-      return;
-    }
     setForm((prev) => ({
       ...prev,
       digitalSignature: prev.digitalSignature || consent.fullName,
@@ -180,39 +236,6 @@ export function EventRegistrationPage({ event, onBack }) {
   const handleStep2Next = (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!photoFile) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಅರ್ಜಿದಾರರ ಭಾವಚಿತ್ರವನ್ನು (Photo) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.'
-          : 'Please upload your stamp/passport size photograph.'
-      );
-      return;
-    }
-    if (!aadhaarFile) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಆಧಾರ್ ಕಾರ್ಡ್ (ಚಿತ್ರ ಅಥವಾ PDF) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.'
-          : 'Please upload your Aadhaar card (image or PDF).'
-      );
-      return;
-    }
-    const aadhaarDigits = form.aadhaarNumber.replace(/\D/g, '');
-    if (aadhaarDigits.length !== 12) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 12 ಅಂಕಿಯ ಆಧಾರ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.'
-          : 'Please enter a valid 12-digit Aadhaar number.'
-      );
-      return;
-    }
-    if (!form.familyConsentConfirmed) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಕುಟುಂಬದ ಸಮ್ಮತಿ ಬಾಕ್ಸ್ ಅನ್ನು ದೃಢೀಕರಿಸಿ.'
-          : 'Please confirm family consent before continuing.'
-      );
-      return;
-    }
     setStep(3);
     scrollTop();
   };
@@ -220,14 +243,6 @@ export function EventRegistrationPage({ event, onBack }) {
   const handleStep3Next = (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (form.surgeryUndergone === 'Yes' && !form.surgeryDetails.trim()) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ಶಸ್ತ್ರಚಿಕಿತ್ಸೆಯ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ.'
-          : 'Please provide details of your previous surgery.'
-      );
-      return;
-    }
     setStep(4);
     scrollTop();
   };
@@ -235,21 +250,12 @@ export function EventRegistrationPage({ event, onBack }) {
   const handleSubmitApplication = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!form.finalAgreed) {
-      setErrorMsg(
-        lang === 'kn'
-          ? 'ದಯವಿಟ್ಟು ನಿಯಮಗಳು ಮತ್ತು ಸ್ವಯಂ ಘೋಷಣೆಯನ್ನು ಒಪ್ಪಿಕೊಳ್ಳಿ.'
-          : 'Please tick the final self-declaration agreement checkbox.'
-      );
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const folder = `sri-ranganatha-gaudiya-math/events/${event.id}`;
       const [photoUpload, aadhaarUpload] = await Promise.all([
-        uploadToCloudinary(photoFile, `${folder}/photos`),
-        uploadToCloudinary(aadhaarFile, `${folder}/aadhaar`),
+        photoFile ? uploadToCloudinary(photoFile, `${folder}/photos`) : Promise.resolve(null),
+        aadhaarFile ? uploadToCloudinary(aadhaarFile, `${folder}/aadhaar`) : Promise.resolve(null),
       ]);
 
       const applicationNo = generateApplicationNo();
@@ -262,14 +268,14 @@ export function EventRegistrationPage({ event, onBack }) {
         fullName: consent.fullName.trim(),
         phone: consent.phone.trim(),
         email: form.email.trim(),
-        photoUrl: photoUpload.secure_url,
-        photoPublicId: photoUpload.public_id,
+        photoUrl: photoUpload?.secure_url || '',
+        photoPublicId: photoUpload?.public_id || '',
         aadhaarNumber: form.aadhaarNumber.trim(),
-        aadhaarUrl: aadhaarUpload.secure_url,
-        aadhaarPublicId: aadhaarUpload.public_id,
-        aadhaarFormat: aadhaarUpload.format || '',
-        aadhaarResourceType: aadhaarUpload.resource_type || 'image',
-        aadhaarOriginalName: aadhaarFile.name,
+        aadhaarUrl: aadhaarUpload?.secure_url || '',
+        aadhaarPublicId: aadhaarUpload?.public_id || '',
+        aadhaarFormat: aadhaarUpload?.format || '',
+        aadhaarResourceType: aadhaarUpload?.resource_type || 'image',
+        aadhaarOriginalName: aadhaarFile?.name || '',
         pastPadayatraCount: seniorityInfo.count,
         seniorityTier: seniorityInfo.tier,
         seniorityLabel: seniorityInfo.shortLabel,
@@ -327,6 +333,8 @@ export function EventRegistrationPage({ event, onBack }) {
       };
 
       await submitEventApplication(event.id, payload);
+      await clearRegistrationDraft(event.id);
+      saveActiveRegistrationEvent(null);
       setSubmittedAppNo(applicationNo);
       setStep('success');
       scrollTop();
@@ -374,25 +382,47 @@ export function EventRegistrationPage({ event, onBack }) {
 
       <main className="reg-page-main">
         <div className="reg-wizard-container">
-          {/* Stepper Bar */}
+          {/* Stepper Bar (clickable to jump freely across steps) */}
           {step !== 'success' && (
-            <nav className="wizard-stepper" aria-label="Application Progress">
-              {t.wizardSteps.map((ws) => {
-                const isDone = typeof step === 'number' && step > ws.id;
-                const isActive = step === ws.id;
-                return (
-                  <div
-                    key={ws.id}
-                    className={`wizard-step-item ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
-                  >
-                    <span className="wizard-step-circle">
-                      {isDone ? <Check size={14} /> : ws.id}
-                    </span>
-                    <span className="wizard-step-label">{ws.label}</span>
-                  </div>
-                );
-              })}
-            </nav>
+            <div className="wizard-stepper-wrap">
+              <nav className="wizard-stepper" aria-label="Application Progress">
+                {t.wizardSteps.map((ws) => {
+                  const isDone = typeof step === 'number' && step > ws.id;
+                  const isActive = step === ws.id;
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      className={`wizard-step-item wizard-step-btn ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
+                      onClick={() => {
+                        setStep(ws.id);
+                        scrollTop();
+                      }}
+                    >
+                      <span className="wizard-step-circle">
+                        {isDone ? <Check size={14} /> : ws.id}
+                      </span>
+                      <span className="wizard-step-label">{ws.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+              <div className="draft-status-strip">
+                <span>
+                  {lang === 'kn'
+                    ? 'ವಿವರಗಳು ಸ್ವಯಂ-ಉಳಿಸಲ್ಪಡುತ್ತವೆ (ರಿಫ್ರೆಶ್ ಆದರೂ ಉಳಿಯುತ್ತದೆ)'
+                    : 'Progress auto-saved locally (preserved on refresh)'}
+                </span>
+                <button
+                  type="button"
+                  className="draft-reset-btn"
+                  onClick={handleClearDraft}
+                >
+                  <RotateCcw size={13} />{' '}
+                  {lang === 'kn' ? 'ಫಾರ್ಮ್ ತೆರವುಗೊಳಿಸಿ' : 'Clear Draft'}
+                </button>
+              </div>
+            </div>
           )}
 
           {errorMsg && (
@@ -413,10 +443,9 @@ export function EventRegistrationPage({ event, onBack }) {
 
               <div className="form-grid-2">
                 <label className="field-group">
-                  <span>{t.declNameLabel} *</span>
+                  <span>{t.declNameLabel}</span>
                   <input
                     type="text"
-                    required
                     value={consent.fullName}
                     onChange={(e) => setConsent({ ...consent, fullName: e.target.value })}
                   />
@@ -435,10 +464,9 @@ export function EventRegistrationPage({ event, onBack }) {
                     </select>
                   </label>
                   <label className="field-group">
-                    <span>{t.declGuardianLabel} *</span>
+                    <span>{t.declGuardianLabel}</span>
                     <input
                       type="text"
-                      required
                       value={consent.guardianName}
                       onChange={(e) => setConsent({ ...consent, guardianName: e.target.value })}
                     />
@@ -446,22 +474,20 @@ export function EventRegistrationPage({ event, onBack }) {
                 </div>
 
                 <label className="field-group">
-                  <span>{t.declAgeLabel} *</span>
+                  <span>{t.declAgeLabel}</span>
                   <input
                     type="number"
                     min="5"
                     max="110"
-                    required
                     value={consent.age}
                     onChange={(e) => setConsent({ ...consent, age: e.target.value })}
                   />
                 </label>
 
                 <label className="field-group">
-                  <span>{t.declPhoneLabel} *</span>
+                  <span>{t.declPhoneLabel}</span>
                   <input
                     type="tel"
-                    required
                     value={consent.phone}
                     onChange={(e) => setConsent({ ...consent, phone: e.target.value })}
                   />
@@ -469,10 +495,9 @@ export function EventRegistrationPage({ event, onBack }) {
               </div>
 
               <label className="field-group">
-                <span>{t.declAddressLabel} *</span>
+                <span>{t.declAddressLabel}</span>
                 <textarea
                   rows={2}
-                  required
                   value={consent.address}
                   onChange={(e) => setConsent({ ...consent, address: e.target.value })}
                 />
@@ -499,7 +524,6 @@ export function EventRegistrationPage({ event, onBack }) {
                   type="checkbox"
                   checked={consent.acknowledged}
                   onChange={(e) => setConsent({ ...consent, acknowledged: e.target.checked })}
-                  required
                 />
                 <span>{t.acknowledgeCheckbox}</span>
               </label>
@@ -508,7 +532,7 @@ export function EventRegistrationPage({ event, onBack }) {
                 <button type="button" className="btn btn-outline" onClick={onBack}>
                   {t.backToEvents}
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={!isConsentReady}>
+                <button type="submit" className="btn btn-primary">
                   {t.proceedBtn} <ArrowRight size={17} />
                 </button>
               </div>
@@ -529,10 +553,11 @@ export function EventRegistrationPage({ event, onBack }) {
                   <div>
                     <small>{t.carriedSummaryTitle}</small>
                     <strong>
-                      {consent.fullName} ({consent.relationType} {consent.guardianName}) •{' '}
-                      {consent.age} yrs • {consent.phone}
+                      {consent.fullName || '—'} ({consent.relationType}{' '}
+                      {consent.guardianName || '—'}) • {consent.age || '—'} yrs •{' '}
+                      {consent.phone || '—'}
                     </strong>
-                    <span>{consent.address}</span>
+                    <span>{consent.address || '—'}</span>
                   </div>
                   <button
                     type="button"
@@ -590,7 +615,7 @@ export function EventRegistrationPage({ event, onBack }) {
                 <div className="form-grid-2">
                   <div className={`upload-drop-card ${photoFile ? 'is-uploaded' : ''}`}>
                     <div className="upload-drop-info">
-                      <strong>{t.fields.photo} *</strong>
+                      <strong>{t.fields.photo}</strong>
                       <p>{t.fields.photoHint}</p>
                       <label className="btn btn-outline btn-sm upload-btn-label">
                         <Upload size={15} />
@@ -614,7 +639,7 @@ export function EventRegistrationPage({ event, onBack }) {
 
                   <div className={`upload-drop-card ${aadhaarFile ? 'is-uploaded' : ''}`}>
                     <div className="upload-drop-info">
-                      <strong>{t.fields.aadhaar} *</strong>
+                      <strong>{t.fields.aadhaar}</strong>
                       <p>{t.fields.aadhaarHint}</p>
                       <label className="btn btn-outline btn-sm upload-btn-label">
                         <FileText size={15} />
@@ -634,11 +659,10 @@ export function EventRegistrationPage({ event, onBack }) {
                 </div>
 
                 <label className="field-group" style={{ maxWidth: '360px' }}>
-                  <span>{t.fields.aadhaarNumber} *</span>
+                  <span>{t.fields.aadhaarNumber}</span>
                   <input
                     type="text"
                     inputMode="numeric"
-                    required
                     placeholder={t.fields.aadhaarNumberPlaceholder}
                     value={form.aadhaarNumber}
                     onChange={(e) =>
@@ -653,7 +677,7 @@ export function EventRegistrationPage({ event, onBack }) {
                 <h4>{t.sections.personal}</h4>
                 <div className="form-grid-2">
                   <div className="field-group">
-                    <span>{t.fields.gender} *</span>
+                    <span>{t.fields.gender}</span>
                     <div className="segmented-pills">
                       {[
                         { val: 'Male', label: t.fields.male },
@@ -672,10 +696,9 @@ export function EventRegistrationPage({ event, onBack }) {
                   </div>
 
                   <label className="field-group">
-                    <span>{t.fields.email} *</span>
+                    <span>{t.fields.email}</span>
                     <input
                       type="email"
-                      required
                       placeholder="name@example.com"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -683,40 +706,36 @@ export function EventRegistrationPage({ event, onBack }) {
                   </label>
 
                   <label className="field-group">
-                    <span>{t.fields.dob} *</span>
+                    <span>{t.fields.dob}</span>
                     <input
                       type="date"
-                      required
                       value={form.dob}
                       onChange={(e) => handleDobChange(e.target.value)}
                     />
                   </label>
 
                   <label className="field-group">
-                    <span>{t.fields.age} *</span>
+                    <span>{t.fields.age}</span>
                     <input
                       type="number"
-                      required
                       value={consent.age}
                       onChange={(e) => setConsent({ ...consent, age: e.target.value })}
                     />
                   </label>
 
                   <label className="field-group">
-                    <span>{t.fields.education} *</span>
+                    <span>{t.fields.education}</span>
                     <input
                       type="text"
-                      required
                       value={form.education}
                       onChange={(e) => setForm({ ...form, education: e.target.value })}
                     />
                   </label>
 
                   <label className="field-group">
-                    <span>{t.fields.occupation} *</span>
+                    <span>{t.fields.occupation}</span>
                     <input
                       type="text"
-                      required
                       value={form.occupation}
                       onChange={(e) => setForm({ ...form, occupation: e.target.value })}
                     />
@@ -729,10 +748,9 @@ export function EventRegistrationPage({ event, onBack }) {
                 <h4>{t.sections.familyConsent}</h4>
                 <div className="form-grid-2">
                   <label className="field-group">
-                    <span>{t.fields.familyConsentName} *</span>
+                    <span>{t.fields.familyConsentName}</span>
                     <input
                       type="text"
-                      required
                       value={form.familyConsentName}
                       onChange={(e) =>
                         setForm({ ...form, familyConsentName: e.target.value })
@@ -757,7 +775,6 @@ export function EventRegistrationPage({ event, onBack }) {
                 <label className="checkbox-inline">
                   <input
                     type="checkbox"
-                    required
                     checked={form.familyConsentConfirmed}
                     onChange={(e) =>
                       setForm({ ...form, familyConsentConfirmed: e.target.checked })
@@ -771,19 +788,17 @@ export function EventRegistrationPage({ event, onBack }) {
                 <h4>{t.sections.emergency}</h4>
                 <div className="form-grid-2">
                   <label className="field-group">
-                    <span>{t.fields.emergencyName} *</span>
+                    <span>{t.fields.emergencyName}</span>
                     <input
                       type="text"
-                      required
                       value={form.emergencyName}
                       onChange={(e) => setForm({ ...form, emergencyName: e.target.value })}
                     />
                   </label>
                   <label className="field-group">
-                    <span>{t.fields.emergencyPhone} *</span>
+                    <span>{t.fields.emergencyPhone}</span>
                     <input
                       type="tel"
-                      required
                       value={form.emergencyPhone}
                       onChange={(e) => setForm({ ...form, emergencyPhone: e.target.value })}
                     />
@@ -946,10 +961,9 @@ export function EventRegistrationPage({ event, onBack }) {
 
                 {form.surgeryUndergone === 'Yes' && (
                   <label className="field-group">
-                    <span>{t.fields.surgeryDetails} *</span>
+                    <span>{t.fields.surgeryDetails}</span>
                     <input
                       type="text"
-                      required
                       value={form.surgeryDetails}
                       onChange={(e) => setForm({ ...form, surgeryDetails: e.target.value })}
                     />
@@ -962,12 +976,11 @@ export function EventRegistrationPage({ event, onBack }) {
 
                 <div className="form-grid-2">
                   <label className="field-group">
-                    <span>{t.fields.pastPadayatraCount} *</span>
+                    <span>{t.fields.pastPadayatraCount}</span>
                     <input
                       type="number"
                       min="0"
                       max="60"
-                      required
                       value={form.pastPadayatraCount}
                       onChange={(e) =>
                         setForm({ ...form, pastPadayatraCount: e.target.value })
@@ -990,9 +1003,8 @@ export function EventRegistrationPage({ event, onBack }) {
 
                 <div className="form-grid-2">
                   <label className="field-group">
-                    <span>{t.fields.heardAboutUs} *</span>
+                    <span>{t.fields.heardAboutUs}</span>
                     <select
-                      required
                       value={form.heardAboutUs}
                       onChange={(e) => setForm({ ...form, heardAboutUs: e.target.value })}
                     >
@@ -1007,10 +1019,9 @@ export function EventRegistrationPage({ event, onBack }) {
 
                   {form.heardAboutUs === 'Other' && (
                     <label className="field-group">
-                      <span>{t.fields.heardAboutUsOther} *</span>
+                      <span>{t.fields.heardAboutUsOther}</span>
                       <input
                         type="text"
-                        required
                         value={form.heardAboutUsOther}
                         onChange={(e) =>
                           setForm({ ...form, heardAboutUsOther: e.target.value })
@@ -1021,10 +1032,9 @@ export function EventRegistrationPage({ event, onBack }) {
                 </div>
 
                 <label className="field-group">
-                  <span>{t.fields.purpose} *</span>
+                  <span>{t.fields.purpose}</span>
                   <textarea
                     rows={3}
-                    required
                     value={form.purpose}
                     onChange={(e) => setForm({ ...form, purpose: e.target.value })}
                   />
@@ -1116,28 +1126,25 @@ export function EventRegistrationPage({ event, onBack }) {
               <div className="wizard-group">
                 <div className="form-grid-3">
                   <label className="field-group">
-                    <span>{t.fields.place} *</span>
+                    <span>{t.fields.place}</span>
                     <input
                       type="text"
-                      required
                       value={form.place}
                       onChange={(e) => setForm({ ...form, place: e.target.value })}
                     />
                   </label>
                   <label className="field-group">
-                    <span>{t.fields.signDate} *</span>
+                    <span>{t.fields.signDate}</span>
                     <input
                       type="date"
-                      required
                       value={form.signDate}
                       onChange={(e) => setForm({ ...form, signDate: e.target.value })}
                     />
                   </label>
                   <label className="field-group">
-                    <span>{t.fields.digitalSignature} *</span>
+                    <span>{t.fields.digitalSignature}</span>
                     <input
                       type="text"
-                      required
                       value={form.digitalSignature}
                       onChange={(e) =>
                         setForm({ ...form, digitalSignature: e.target.value })
@@ -1149,7 +1156,6 @@ export function EventRegistrationPage({ event, onBack }) {
                 <label className="checkbox-card">
                   <input
                     type="checkbox"
-                    required
                     checked={form.finalAgreed}
                     onChange={(e) => setForm({ ...form, finalAgreed: e.target.checked })}
                   />
