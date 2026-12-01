@@ -143,11 +143,18 @@ export async function createEventSponsor(eventId, sponsorData) {
   }
   const hasAmount = Boolean(sponsorData.hasAmount);
   const hasItems = Boolean(sponsorData.hasItems);
+  const paymentMode = hasAmount ? String(sponsorData.paymentMode || '').trim() : '';
+  const upiReceiverName =
+    hasAmount && paymentMode === 'UPI'
+      ? String(sponsorData.upiReceiverName || '').trim()
+      : '';
   await addDoc(collection(db, 'events', eventId, 'sponsors'), {
     name: String(sponsorData.name || '').trim(),
     phone: String(sponsorData.phone || '').trim(),
     hasAmount,
     amount: hasAmount ? Math.max(0, Number(sponsorData.amount) || 0) : 0,
+    paymentMode,
+    upiReceiverName,
     hasItems,
     items: hasItems ? String(sponsorData.items || '').trim() : '',
     createdAtMs: Date.now(),
@@ -163,11 +170,18 @@ export async function updateEventSponsor(eventId, sponsorId, sponsorData) {
   }
   const hasAmount = Boolean(sponsorData.hasAmount);
   const hasItems = Boolean(sponsorData.hasItems);
+  const paymentMode = hasAmount ? String(sponsorData.paymentMode || '').trim() : '';
+  const upiReceiverName =
+    hasAmount && paymentMode === 'UPI'
+      ? String(sponsorData.upiReceiverName || '').trim()
+      : '';
   await updateDoc(doc(db, 'events', eventId, 'sponsors', sponsorId), {
     name: String(sponsorData.name || '').trim(),
     phone: String(sponsorData.phone || '').trim(),
     hasAmount,
     amount: hasAmount ? Math.max(0, Number(sponsorData.amount) || 0) : 0,
+    paymentMode,
+    upiReceiverName,
     hasItems,
     items: hasItems ? String(sponsorData.items || '').trim() : '',
     updatedAt: serverTimestamp(),

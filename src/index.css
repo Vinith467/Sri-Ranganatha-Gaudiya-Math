@@ -3369,6 +3369,79 @@ img {
   text-align: right;
 }
 
+.cell-amount-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.sponsor-payment-subgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.65rem;
+  padding-top: 0.2rem;
+}
+
+.table-inline-select {
+  border: 1px solid #d5c5af;
+  border-radius: 8px;
+  padding: 0.34rem 0.5rem;
+  font-size: 0.8rem;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.table-inline-select.mode-upi {
+  border-color: rgba(59, 94, 71, 0.45);
+  background: #f4faf6;
+  color: #265137;
+}
+
+.table-inline-select.mode-cash {
+  border-color: rgba(183, 121, 31, 0.45);
+  background: #fffaf0;
+  color: #6b3c0a;
+}
+
+.table-inline-receiver {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 165px;
+}
+
+.table-inline-input {
+  width: 100%;
+  min-width: 125px;
+  border: 1px solid #d5c5af;
+  border-radius: 7px;
+  padding: 0.34rem 0.5rem;
+  font-size: 0.8rem;
+  font-family: var(--font-sans);
+  background: #fffdf9;
+  color: var(--ink);
+}
+
+.table-inline-input:focus {
+  outline: none;
+  border-color: var(--maroon);
+  box-shadow: 0 0 0 2px rgba(110, 29, 33, 0.12);
+}
+
+.table-inline-save-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(59, 94, 71, 0.4);
+  background: var(--tulasi);
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .sponsor-table-actions {
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Award,
+  Check,
   Download,
   Gift,
   IndianRupee,
@@ -20,6 +21,8 @@ const EMPTY_SPONSOR_FORM = {
   phone: '',
   hasAmount: true,
   amount: '',
+  paymentMode: 'Cash',
+  upiReceiverName: '',
   hasItems: false,
   items: '',
 };
@@ -48,6 +51,8 @@ export function AdminEventSponsorsPanel({
   const [form, setForm] = useState(EMPTY_SPONSOR_FORM);
   const [editingSponsorId, setEditingSponsorId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [savingInlineId, setSavingInlineId] = useState('');
+  const [receiverDrafts, setReceiverDrafts] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
 
   const selectedEvent = useMemo(
@@ -69,7 +74,14 @@ export function AdminEventSponsorsPanel({
     const q = searchTerm.trim().toLowerCase();
     if (!q) return rankedSponsors;
     return rankedSponsors.filter((s) =>
-      [s.name, s.phone, s.items, s.hasAmount ? s.amount : '']
+      [
+        s.name,
+        s.phone,
+        s.items,
+        s.paymentMode,
+        s.upiReceiverName,
+        s.hasAmount ? s.amount : '',
+      ]
         .filter(Boolean)
         .some((val) => String(val).toLowerCase().includes(q))
     );
@@ -84,19 +96,24 @@ export function AdminEventSponsorsPanel({
     [sponsors]
   );
 
-  const filteredAmountTotal = useMemo(
-    () =>
-      filteredSponsors.reduce(
-        (sum, s) => sum + (s.hasAmount ? Math.max(0, Number(s.amount) || 0) : 0),
-        0
-      ),
-    [filteredSponsors]
-  );
-
-  const itemSponsorCount = useMemo(
-    () => filteredSponsors.filter((s) => s.hasItems && s.items?.trim()).length,
-    [filteredSponsors]
-  );
+  const paymentBreakdown = useMemo(() => {
+    let filteredTotal = 0;
+    let cashTotal = 0;
+    let upiTotal = 0;
+    let itemCount = 0;
+    for (const s of filteredSponsors) {
+      if (s.hasAmount) {
+        const amt = Math.max(0, Number(s.amount) || 0);
+        filteredTotal += amt;
+        if (s.paymentMode === 'UPI') upiTotal += amt;
+        else if (s.paymentMode === 'Cash') cashTotal += amt;
+      }
+      if (s.hasItems && s.items?.trim()) {
+        itemCount += 1;
+      }
+    }
+    return { filteredTotal, cashTotal, upiTotal, itemCount };
+  }, [filteredSponsors]);
 
   const resetForm = () => {
     setForm(EMPTY_SPONSOR_FORM);
@@ -110,9 +127,29 @@ export function AdminEventSponsorsPanel({
       phone: sponsor.phone || '',
       hasAmount: Boolean(sponsor.hasAmount),
       amount: sponsor.hasAmount && sponsor.amount ? String(sponsor.amount) : '',
+      paymentMode: sponsor.paymentMode || 'Cash',
+      upiReceiverName: sponsor.upiReceiverName || '',
       hasItems: Boolean(sponsor.hasItems),
       items: sponsor.hasItems && sponsor.items ? sponsor.items : '',
     });
+  };
+
+  const handleInlinePaymentUpdate = async (sponsor, nextPaymentMode, nextReceiverName) => {
+    if (!selectedEventId || !sponsor?.id) return;
+    setSavingInlineId(sponsor.id);
+    try {
+      const result = await updateEventSponsor(selectedEventId, sponsor.id, {
+        ...sponsor,
+        paymentMode: nextPaymentMode,
+        upiReceiverName:
+          nextPaymentMode === 'UPI' ? nextReceiverName ?? sponsor.upiReceiverName ?? '' : '',
+      });
+      onSponsorsUpdated?.(selectedEventId, result.sponsors, result.topSponsors);
+    } catch (err) {
+      onNotice?.(err?.message || 'Failed to update payment details.');
+    } finally {
+      setSavingInlineId('');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -180,6 +217,8 @@ export function AdminEventSponsorsPanel({
       'Phone Number',
       'Amount Checked',
       'Amount (INR)',
+      'Payment Mode',
+      'Paid To (UPI Receiver)',
       'Items Checked',
       'Items Sponsored',
     ];
@@ -190,11 +229,23 @@ export function AdminEventSponsorsPanel({
       s.phone || '',
       s.hasAmount ? 'Yes' : 'No',
       s.hasAmount ? Number(s.amount) || 0 : 0,
+      s.hasAmount ? s.paymentMode || '' : '',
+      s.hasAmount && s.paymentMode === 'UPI' ? s.upiReceiverName || '' : '',
       s.hasItems ? 'Yes' : 'No',
       s.hasItems ? s.items || '' : '',
     ]);
 
-    rows.push(['', 'TOTAL AMOUNT', '', '', filteredAmountTotal, '', '']);
+    rows.push([
+      '',
+      'TOTAL AMOUNT',
+      '',
+      '',
+      paymentBreakdown.filteredTotal,
+      `Cash: ${paymentBreakdown.cashTotal} | UPI: ${paymentBreakdown.upiTotal}`,
+      '',
+      '',
+      '',
+    ]);
 
     const csv = [headers, ...rows]
       .map((line) => line.map(escapeCsvCell).join(','))
@@ -220,6 +271,7 @@ export function AdminEventSponsorsPanel({
               value={selectedEventId}
               onChange={(e) => {
                 resetForm();
+                setReceiverDrafts({});
                 onSelectEvent?.(e.target.value);
               }}
             >
@@ -239,7 +291,7 @@ export function AdminEventSponsorsPanel({
             <Search size={15} />
             <input
               type="text"
-              placeholder="Search sponsor name, phone, sponsored item..."
+              placeholder="Search name, phone, UPI/Cash, receiver, item..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -319,7 +371,7 @@ export function AdminEventSponsorsPanel({
             </div>
 
             <div className="sponsor-checks-grid">
-              {/* Amount Checkbox & Input */}
+              {/* Amount Checkbox & Input + Payment Mode (Cash / UPI + Receiver) */}
               <div className={`sponsor-type-box ${form.hasAmount ? 'is-checked' : ''}`}>
                 <label className="checkbox-inline sponsor-check-title">
                   <input
@@ -330,6 +382,8 @@ export function AdminEventSponsorsPanel({
                         ...prev,
                         hasAmount: e.target.checked,
                         amount: e.target.checked ? prev.amount : '',
+                        paymentMode: e.target.checked ? prev.paymentMode || 'Cash' : '',
+                        upiReceiverName: e.target.checked ? prev.upiReceiverName : '',
                       }))
                     }
                   />
@@ -338,17 +392,53 @@ export function AdminEventSponsorsPanel({
                 </label>
 
                 {form.hasAmount && (
-                  <label className="field-group">
-                    <span>Amount (₹) *</span>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      placeholder="Enter amount in rupees"
-                      value={form.amount}
-                      onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                    />
-                  </label>
+                  <>
+                    <label className="field-group">
+                      <span>Amount (₹) *</span>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="Enter amount in rupees"
+                        value={form.amount}
+                        onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                      />
+                    </label>
+
+                    <div className="sponsor-payment-subgrid">
+                      <label className="field-group">
+                        <span>Payment Mode (UPI / Cash)</span>
+                        <select
+                          value={form.paymentMode}
+                          onChange={(e) => {
+                            const nextMode = e.target.value;
+                            setForm((prev) => ({
+                              ...prev,
+                              paymentMode: nextMode,
+                              upiReceiverName: nextMode === 'UPI' ? prev.upiReceiverName : '',
+                            }));
+                          }}
+                        >
+                          <option value="Cash">Cash</option>
+                          <option value="UPI">UPI</option>
+                        </select>
+                      </label>
+
+                      {form.paymentMode === 'UPI' && (
+                        <label className="field-group">
+                          <span>Paid To (Person Who Received UPI)</span>
+                          <input
+                            type="text"
+                            placeholder="Enter receiver's name"
+                            value={form.upiReceiverName}
+                            onChange={(e) =>
+                              setForm({ ...form, upiReceiverName: e.target.value })
+                            }
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -419,81 +509,162 @@ export function AdminEventSponsorsPanel({
                     <th>Phone Number</th>
                     <th className="col-center">Amount?</th>
                     <th className="col-right">Amount (₹)</th>
+                    <th>Payment Mode</th>
+                    <th>Paid To (UPI Receiver)</th>
                     <th className="col-center">Items?</th>
                     <th>Item(s) Sponsored</th>
                     <th className="col-sticky-action">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredSponsors.map((sponsor) => (
-                    <tr key={sponsor.id}>
-                      <td className="col-ref">
-                        <div className="cell-mono">
-                          <strong>#{sponsor.rank}</strong>
-                          {sponsor.rank <= 10 && (
-                            <span
-                              className={`sponsor-admin-rank-pill rank-tier-${
-                                sponsor.rank <= 3 ? sponsor.rank : 'top10'
-                              }`}
-                            >
-                              {sponsor.rank === 1
-                                ? 'Top 1'
-                                : sponsor.rank <= 3
-                                  ? `Top ${sponsor.rank}`
-                                  : 'Top 10'}
-                            </span>
+                  {filteredSponsors.map((sponsor) => {
+                    const draftReceiver =
+                      receiverDrafts[sponsor.id] ?? sponsor.upiReceiverName ?? '';
+                    const isDirtyReceiver =
+                      draftReceiver.trim() !== (sponsor.upiReceiverName || '').trim();
+
+                    return (
+                      <tr key={sponsor.id}>
+                        <td className="col-ref">
+                          <div className="cell-mono">
+                            <strong>#{sponsor.rank}</strong>
+                            {sponsor.rank <= 10 && (
+                              <span
+                                className={`sponsor-admin-rank-pill rank-tier-${
+                                  sponsor.rank <= 3 ? sponsor.rank : 'top10'
+                                }`}
+                              >
+                                {sponsor.rank === 1
+                                  ? 'Top 1'
+                                  : sponsor.rank <= 3
+                                    ? `Top ${sponsor.rank}`
+                                    : 'Top 10'}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="cell-name">{sponsor.name}</td>
+                        <td className="cell-nowrap">{sponsor.phone || '—'}</td>
+                        <td className="col-center">
+                          {sponsor.hasAmount ? (
+                            <span className="sponsor-check-pill is-yes">✓ Yes</span>
+                          ) : (
+                            <span className="sponsor-check-pill">—</span>
                           )}
-                        </div>
-                      </td>
-                      <td className="cell-name">{sponsor.name}</td>
-                      <td className="cell-nowrap">{sponsor.phone || '—'}</td>
-                      <td className="col-center">
-                        {sponsor.hasAmount ? (
-                          <span className="sponsor-check-pill is-yes">✓ Yes</span>
-                        ) : (
-                          <span className="sponsor-check-pill">—</span>
-                        )}
-                      </td>
-                      <td className="col-right cell-mono cell-nowrap">
-                        {sponsor.hasAmount ? (
-                          <strong>{formatInr(sponsor.amount)}</strong>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="col-center">
-                        {sponsor.hasItems ? (
-                          <span className="sponsor-check-pill is-yes">✓ Yes</span>
-                        ) : (
-                          <span className="sponsor-check-pill">—</span>
-                        )}
-                      </td>
-                      <td className="cell-source">
-                        {sponsor.hasItems && sponsor.items ? sponsor.items : '—'}
-                      </td>
-                      <td className="col-sticky-action">
-                        <div className="sponsor-table-actions">
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            title="Edit sponsor"
-                            onClick={() => handleStartEdit(sponsor)}
-                          >
-                            <Pencil size={13} /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-remove-btn"
-                            title="Delete sponsor"
-                            aria-label={`Delete ${sponsor.name}`}
-                            onClick={() => handleDelete(sponsor)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="col-right cell-nowrap cell-amount-num">
+                          {sponsor.hasAmount ? (
+                            <strong>{formatInr(sponsor.amount)}</strong>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="cell-nowrap">
+                          {sponsor.hasAmount ? (
+                            <select
+                              className={`table-inline-select mode-${(
+                                sponsor.paymentMode || 'unset'
+                              ).toLowerCase()}`}
+                              value={sponsor.paymentMode || ''}
+                              disabled={savingInlineId === sponsor.id}
+                              aria-label={`Payment mode for ${sponsor.name}`}
+                              onChange={(e) =>
+                                handleInlinePaymentUpdate(
+                                  sponsor,
+                                  e.target.value,
+                                  draftReceiver
+                                )
+                              }
+                            >
+                              <option value="">Select UPI / Cash</option>
+                              <option value="Cash">Cash</option>
+                              <option value="UPI">UPI</option>
+                            </select>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td>
+                          {sponsor.hasAmount && sponsor.paymentMode === 'UPI' ? (
+                            <div className="table-inline-receiver">
+                              <input
+                                type="text"
+                                className="table-inline-input"
+                                placeholder="Enter receiver name..."
+                                value={draftReceiver}
+                                disabled={savingInlineId === sponsor.id}
+                                onChange={(e) =>
+                                  setReceiverDrafts((prev) => ({
+                                    ...prev,
+                                    [sponsor.id]: e.target.value,
+                                  }))
+                                }
+                                onBlur={() => {
+                                  if (isDirtyReceiver) {
+                                    handleInlinePaymentUpdate(sponsor, 'UPI', draftReceiver);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleInlinePaymentUpdate(sponsor, 'UPI', draftReceiver);
+                                  }
+                                }}
+                              />
+                              {isDirtyReceiver && (
+                                <button
+                                  type="button"
+                                  className="table-inline-save-btn"
+                                  title="Save receiver name"
+                                  disabled={savingInlineId === sponsor.id}
+                                  onClick={() =>
+                                    handleInlinePaymentUpdate(sponsor, 'UPI', draftReceiver)
+                                  }
+                                >
+                                  <Check size={13} />
+                                </button>
+                              )}
+                            </div>
+                          ) : sponsor.hasAmount && sponsor.paymentMode === 'Cash' ? (
+                            <span className="sub-ref">Cash</span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="col-center">
+                          {sponsor.hasItems ? (
+                            <span className="sponsor-check-pill is-yes">✓ Yes</span>
+                          ) : (
+                            <span className="sponsor-check-pill">—</span>
+                          )}
+                        </td>
+                        <td className="cell-source">
+                          {sponsor.hasItems && sponsor.items ? sponsor.items : '—'}
+                        </td>
+                        <td className="col-sticky-action">
+                          <div className="sponsor-table-actions">
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              title="Edit sponsor"
+                              onClick={() => handleStartEdit(sponsor)}
+                            >
+                              <Pencil size={13} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-remove-btn"
+                              title="Delete sponsor"
+                              aria-label={`Delete ${sponsor.name}`}
+                              onClick={() => handleDelete(sponsor)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr className="excel-total-row">
@@ -505,13 +676,19 @@ export function AdminEventSponsorsPanel({
                       </strong>
                     </td>
                     <td className="col-center">—</td>
-                    <td className="col-right cell-mono cell-nowrap">
+                    <td className="col-right cell-nowrap cell-amount-num">
                       <strong className="excel-grand-total">
-                        {formatInr(filteredAmountTotal)}
+                        {formatInr(paymentBreakdown.filteredTotal)}
                       </strong>
                     </td>
+                    <td colSpan={2} className="cell-nowrap">
+                      <span className="sub-ref">
+                        Cash: <strong>{formatInr(paymentBreakdown.cashTotal)}</strong> • UPI:{' '}
+                        <strong>{formatInr(paymentBreakdown.upiTotal)}</strong>
+                      </span>
+                    </td>
                     <td className="col-center">
-                      <strong>{itemSponsorCount}</strong>
+                      <strong>{paymentBreakdown.itemCount}</strong>
                     </td>
                     <td colSpan={2} className="sub-ref">
                       {searchTerm.trim()
