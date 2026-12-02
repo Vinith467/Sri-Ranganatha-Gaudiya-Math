@@ -160,20 +160,23 @@ export default async function handler(req, res) {
 
   const ua = String(req.headers['user-agent'] || '');
   const isCrawlerBot =
-    /(facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|bot|crawler|spider|preview)/i.test(
+    /(facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot)/i.test(
       ua
     ) ||
     (/WhatsApp/i.test(ua) && !/AppleWebKit|Chrome|Safari|Firefox|Edg/i.test(ua));
 
+  res.setHeader('Vary', 'User-Agent');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+
   if (!isCrawlerBot) {
-    res.setHeader('Cache-Control', 'no-store');
     res.writeHead(302, { Location: destinationUrl });
     res.end();
     return;
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
 
   res.status(200).send(`<!doctype html>
 <html lang="${lang === 'kn' ? 'kn' : 'en'}">
@@ -198,7 +201,8 @@ export default async function handler(req, res) {
     <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
   </head>
   <body>
-    <p><a href="${escapeHtml(destinationUrl)}">${escapeHtml(title)}</a></p>
+    <script>window.location.replace(${JSON.stringify(destinationUrl)});</script>
+    <noscript><p><a href="${escapeHtml(destinationUrl)}">${escapeHtml(title)}</a></p></noscript>
   </body>
 </html>`);
 }
