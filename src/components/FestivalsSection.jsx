@@ -49,10 +49,17 @@ export function FestivalsSection({ events }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sharedId = new URLSearchParams(window.location.search).get('festival');
-    if (sharedId) {
+    if (!sharedId) return;
+    const cards = document.querySelectorAll('[data-festival-id]');
+    const targetCard = Array.from(cards).find(
+      (el) => el.getAttribute('data-festival-id') === sharedId
+    );
+    if (targetCard) {
+      targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
       document.getElementById('festivals')?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, []);
+  }, [events]);
 
   const toggleExpanded = (id) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -67,17 +74,15 @@ export function FestivalsSection({ events }) {
     const whyBlock = isEkadashi
       ? `✨ *${t.ekadashiWhyTitle}*\n${t.ekadashiWhyBody}`
       : `🙏 ${t.festivalShareInvite}`;
-    const excerpt = event.displayDescription
-      ? `\n\n${event.displayDescription.trim().slice(0, 220)}${
-          event.displayDescription.trim().length > 220 ? '...' : ''
-        }`
+    const fullDescription = event.displayDescription
+      ? `\n\n${event.displayDescription.trim()}`
       : '';
 
     const message = [
       `🙏 *${event.displayTitle}*`,
       detailsLine ? `📅 ${detailsLine}` : '',
       '',
-      whyBlock + excerpt,
+      whyBlock + fullDescription,
       '',
       `🔗 ${t.readMorePrompt}`,
       shareUrl,
@@ -187,7 +192,11 @@ export function FestivalsSection({ events }) {
             const isCopied = copiedId === event.id;
 
             return (
-              <article key={event.id} className="event-card">
+              <article
+                key={event.id}
+                data-festival-id={event.id}
+                className="event-card"
+              >
                 <div className="event-media">
                   <CloudinaryImage
                     publicId={event.imagePublicId}

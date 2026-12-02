@@ -159,10 +159,18 @@ export default async function handler(req, res) {
   }#festivals`;
 
   const ua = String(req.headers['user-agent'] || '');
-  const isSocialCrawler =
-    /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot/i.test(
+  const isCrawlerBot =
+    /(facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|bot|crawler|spider|preview)/i.test(
       ua
-    );
+    ) ||
+    (/WhatsApp/i.test(ua) && !/AppleWebKit|Chrome|Safari|Firefox|Edg/i.test(ua));
+
+  if (!isCrawlerBot) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.writeHead(302, { Location: destinationUrl });
+    res.end();
+    return;
+  }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
@@ -188,25 +196,9 @@ export default async function handler(req, res) {
     <meta name="twitter:title" content="${escapeHtml(ogTitle)}" />
     <meta name="twitter:description" content="${escapeHtml(ogDescription)}" />
     <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
-    ${
-      isSocialCrawler
-        ? ''
-        : `<meta http-equiv="refresh" content="0;url=${escapeHtml(destinationUrl)}" />`
-    }
   </head>
-  <body style="font-family:system-ui,-apple-system,sans-serif;background:#faf4ea;color:#3d1612;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center;">
-    <main style="max-width:520px;background:#fff;border:1px solid #e6d6bd;border-radius:16px;padding:24px;">
-      <h1 style="font-size:1.4rem;margin:0 0 10px;">${escapeHtml(title)}</h1>
-      <p style="font-size:0.95rem;line-height:1.55;margin:0 0 18px;">${escapeHtml(ogDescription)}</p>
-      <a href="${escapeHtml(
-        destinationUrl
-      )}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#6e1d21;color:#fff8ed;text-decoration:none;font-weight:600;">Open in Sri Ranganatha Gaudiya Mutt</a>
-    </main>
-    ${
-      isSocialCrawler
-        ? ''
-        : `<script>window.location.replace(${JSON.stringify(destinationUrl)});</script>`
-    }
+  <body>
+    <p><a href="${escapeHtml(destinationUrl)}">${escapeHtml(title)}</a></p>
   </body>
 </html>`);
 }
