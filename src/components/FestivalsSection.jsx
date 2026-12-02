@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Calendar, Clock, MapPin, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Calendar, ChevronDown, ChevronUp, Clock, MapPin } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { FESTIVALS_TRANSLATIONS_KN, UI_TRANSLATIONS } from '../data/translations';
 import { CloudinaryImage } from './CloudinaryImage';
@@ -12,18 +12,13 @@ function hasLongDescription(text) {
 
 export function FestivalsSection({ events }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [readingFestival, setReadingFestival] = useState(null);
+  const [expandedIds, setExpandedIds] = useState({});
   const { lang } = useLanguage();
   const t = UI_TRANSLATIONS[lang].festivalsSection;
 
-  useEffect(() => {
-    if (!readingFestival) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setReadingFestival(null);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [readingFestival]);
+  const toggleExpanded = (id) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const localizedEvents = useMemo(() => {
     return events.map((item) => {
@@ -93,15 +88,13 @@ export function FestivalsSection({ events }) {
           ))}
         </div>
 
-        <div className={`events-grid ${filteredEvents.length === 1 ? 'is-single' : ''}`}>
+        <div className="events-grid">
           {filteredEvents.map((event) => {
             const showReadMore = hasLongDescription(event.displayDescription);
+            const isExpanded = Boolean(expandedIds[event.id]);
+
             return (
-              <article
-                key={event.id}
-                className={`event-card ${showReadMore ? 'is-clickable' : ''}`}
-                onClick={() => showReadMore && setReadingFestival(event)}
-              >
+              <article key={event.id} className="event-card">
                 <div className="event-media">
                   <CloudinaryImage
                     publicId={event.imagePublicId}
@@ -134,19 +127,18 @@ export function FestivalsSection({ events }) {
                       </span>
                     )}
                   </div>
-                  <p className="event-desc-clamped">{event.displayDescription}</p>
+                  <p className={showReadMore && !isExpanded ? 'event-desc-clamped' : 'event-desc-full'}>
+                    {event.displayDescription}
+                  </p>
                   {showReadMore && (
                     <button
                       type="button"
                       className="festival-read-more-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setReadingFestival(event);
-                      }}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleExpanded(event.id)}
                     >
-                      <BookOpen size={14} />
-                      <span>{t.readMore}</span>
-                      <ArrowRight size={14} />
+                      <span>{isExpanded ? t.showLess : t.readMore}</span>
+                      {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                     </button>
                   )}
                 </div>
@@ -155,78 +147,6 @@ export function FestivalsSection({ events }) {
           })}
         </div>
       </div>
-
-      {readingFestival && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="festival-reader-title"
-          onClick={() => setReadingFestival(null)}
-        >
-          <div
-            className="modal-card festival-reader-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="festival-reader-media">
-              <CloudinaryImage
-                publicId={readingFestival.imagePublicId}
-                alt={readingFestival.displayTitle}
-                width={900}
-                height={480}
-                className="event-image"
-                fallbackTitle={readingFestival.displayCategory}
-                fallbackSubtitle="Cloudinary Festival Image"
-                variant={readingFestival.id}
-              />
-              {readingFestival.displayCategory && (
-                <span className="event-badge">{readingFestival.displayCategory}</span>
-              )}
-              <button
-                type="button"
-                className="festival-modal-close"
-                aria-label={t.closeModal}
-                onClick={() => setReadingFestival(null)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="festival-reader-body">
-              <h3 id="festival-reader-title">{readingFestival.displayTitle}</h3>
-              <div className="festival-reader-meta">
-                {readingFestival.displayDate && (
-                  <span>
-                    <Calendar size={14} /> {readingFestival.displayDate}
-                  </span>
-                )}
-                {readingFestival.displayTime && (
-                  <span>
-                    <Clock size={14} /> {readingFestival.displayTime}
-                  </span>
-                )}
-                {readingFestival.displayLocation && (
-                  <span>
-                    <MapPin size={14} /> {readingFestival.displayLocation}
-                  </span>
-                )}
-              </div>
-              <div className="festival-reader-scroll">
-                <p>{readingFestival.displayDescription}</p>
-              </div>
-              <div className="festival-reader-footer">
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => setReadingFestival(null)}
-                >
-                  {t.closeModal}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

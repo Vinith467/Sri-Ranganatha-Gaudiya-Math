@@ -54,7 +54,7 @@ export const UI_TRANSLATIONS = {
       lead: 'Join the congregation for vibrant kirtan melas, Ekadashi observances, and weekly Srimad Bhagavatam gatherings.',
       allFilter: 'All',
       readMore: 'Read more',
-      closeModal: 'Close',
+      showLess: 'Show less',
     },
     sevaSection: {
       kicker: 'Bhakti & Offerings',
@@ -138,7 +138,7 @@ export const UI_TRANSLATIONS = {
       lead: 'ಭಕ್ತಿಪೂರ್ಣ ಕೀರ್ತನ ಮೇಳಗಳು, ಏಕಾದಶಿ ವ್ರತ ಆಚರಣೆಗಳು ಮತ್ತು ವಾರದ ಶ್ರೀಮದ್ ಭಾಗವತ ಸತ್ಸಂಗದಲ್ಲಿ ಭಾಗವಹಿಸಿ.',
       allFilter: 'ಎಲ್ಲಾ',
       readMore: 'ಹೆಚ್ಚು ಓದಿ',
-      closeModal: 'ಮುಚ್ಚಿ',
+      showLess: 'ಕಡಿಮೆ ತೋರಿಸಿ',
     },
     sevaSection: {
       kicker: 'ಭಕ್ತಿ ಮತ್ತು ಅರ್ಪಣೆಗಳು',
