@@ -15,12 +15,21 @@ export function FestivalsSection({ events }) {
       const kn = lang === 'kn' ? FESTIVALS_TRANSLATIONS_KN[item.id] : null;
       return {
         ...item,
-        displayTitle: kn?.title || item.title,
-        displayCategory: kn?.category || item.category,
-        displayDate: kn?.dateLabel || item.dateLabel,
-        displayTime: kn?.timeLabel || item.timeLabel,
-        displayLocation: kn?.location || item.location,
-        displayDescription: kn?.description || item.description,
+        displayTitle: lang === 'kn' ? item.titleKn || kn?.title || item.title : item.title,
+        displayCategory:
+          lang === 'kn'
+            ? item.categoryKn || kn?.category || item.category
+            : item.category,
+        displayDate:
+          lang === 'kn' ? item.dateLabelKn || kn?.dateLabel || item.dateLabel : item.dateLabel,
+        displayTime:
+          lang === 'kn' ? item.timeLabelKn || kn?.timeLabel || item.timeLabel : item.timeLabel,
+        displayLocation:
+          lang === 'kn' ? item.locationKn || kn?.location || item.location : item.location,
+        displayDescription:
+          lang === 'kn'
+            ? item.descriptionKn || kn?.description || item.description
+            : item.description,
       };
     });
   }, [events, lang]);
@@ -30,10 +39,12 @@ export function FestivalsSection({ events }) {
     return ['All', ...unique];
   }, [events]);
 
+  const activeCategory = categories.includes(selectedCategory) ? selectedCategory : 'All';
+
   const filteredEvents = useMemo(() => {
-    if (selectedCategory === 'All') return localizedEvents;
-    return localizedEvents.filter((e) => e.category === selectedCategory);
-  }, [localizedEvents, selectedCategory]);
+    if (activeCategory === 'All') return localizedEvents;
+    return localizedEvents.filter((e) => e.category === activeCategory);
+  }, [localizedEvents, activeCategory]);
 
   const categoryLabel = (cat) => {
     if (cat === 'All') return t.allFilter;
@@ -58,8 +69,8 @@ export function FestivalsSection({ events }) {
               key={cat}
               type="button"
               role="tab"
-              aria-selected={selectedCategory === cat}
-              className={`filter-pill ${selectedCategory === cat ? 'is-active' : ''}`}
+              aria-selected={activeCategory === cat}
+              className={`filter-pill ${activeCategory === cat ? 'is-active' : ''}`}
               onClick={() => setSelectedCategory(cat)}
             >
               {categoryLabel(cat)}
@@ -86,15 +97,21 @@ export function FestivalsSection({ events }) {
               <div className="event-body">
                 <h3>{event.displayTitle}</h3>
                 <div className="event-meta">
-                  <span>
-                    <Calendar size={14} /> {event.displayDate}
-                  </span>
-                  <span>
-                    <Clock size={14} /> {event.displayTime}
-                  </span>
-                  <span>
-                    <MapPin size={14} /> {event.displayLocation}
-                  </span>
+                  {event.displayDate && (
+                    <span>
+                      <Calendar size={14} /> {event.displayDate}
+                    </span>
+                  )}
+                  {event.displayTime && (
+                    <span>
+                      <Clock size={14} /> {event.displayTime}
+                    </span>
+                  )}
+                  {event.displayLocation && (
+                    <span>
+                      <MapPin size={14} /> {event.displayLocation}
+                    </span>
+                  )}
                 </div>
                 <p>{event.displayDescription}</p>
               </div>

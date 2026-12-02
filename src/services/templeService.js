@@ -67,9 +67,21 @@ export async function fetchLandingPageData() {
       ? scheduleSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
       : DEFAULT_DARSHAN_SCHEDULE;
 
-    const mathEvents = !eventsSnap.empty
-      ? eventsSnap.docs.map((d) => normalizeEventMuttFields({ id: d.id, ...d.data() }))
-      : DEFAULT_MATH_EVENTS;
+    const allEventDocs = eventsSnap.docs.map((d) =>
+      normalizeEventMuttFields({ id: d.id, ...d.data() })
+    );
+    const firestoreMathEvents = allEventDocs.filter((evt) => evt.entryType !== 'festival');
+    const firestoreFestivals = allEventDocs
+      .filter((evt) => evt.entryType === 'festival')
+      .sort((a, b) => {
+        const tA = a.createdAt?.toMillis?.() ?? a.createdAtMs ?? 0;
+        const tB = b.createdAt?.toMillis?.() ?? b.createdAtMs ?? 0;
+        return tA - tB;
+      });
+
+    const mathEvents =
+      firestoreMathEvents.length > 0 ? firestoreMathEvents : DEFAULT_MATH_EVENTS;
+    const festivals = firestoreFestivals.length > 0 ? firestoreFestivals : DEFAULT_EVENTS;
 
     const sevaOptions = !sevaSnap.empty
       ? sevaSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
@@ -85,7 +97,7 @@ export async function fetchLandingPageData() {
       lineageEras: DEFAULT_LINEAGE_ERAS,
       schedule,
       mathEvents,
-      festivals: DEFAULT_EVENTS,
+      festivals,
       sevaOptions,
       gallery,
     };

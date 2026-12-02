@@ -69,6 +69,14 @@ export function App() {
     }));
   };
 
+  const handleFestivalsChanged = (updatedFirestoreFestivals) => {
+    setLandingData((prev) => ({
+      ...prev,
+      festivals:
+        updatedFirestoreFestivals.length > 0 ? updatedFirestoreFestivals : DEFAULT_EVENTS,
+    }));
+  };
+
   if (isAdminOpen) {
     return (
       <AdminPortal
@@ -77,6 +85,7 @@ export function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onEventsChanged={handleEventsChanged}
+        onFestivalsChanged={handleFestivalsChanged}
       />
     );
   }

@@ -27,6 +27,7 @@ import {
   Pencil,
   Search,
   ShieldCheck,
+  Sparkles,
   Table,
   Trash2,
   Upload,
@@ -39,6 +40,7 @@ import { translateEnglishToKannada } from '../lib/translate';
 import {
   createMathEvent,
   deleteMathEvent,
+  fetchAllFestivals,
   fetchAllMathEvents,
   fetchEventApplications,
   fetchEventSponsors,
@@ -46,6 +48,7 @@ import {
 } from '../services/eventService';
 import { AdminApplicationDetailModal } from './AdminApplicationDetailModal';
 import { AdminEventSponsorsPanel } from './AdminEventSponsorsPanel';
+import { AdminFestivalsPanel } from './AdminFestivalsPanel';
 import { TilakEmblem } from './SacredMotifs';
 
 function isPdfDocument(app) {
@@ -78,7 +81,7 @@ const EMPTY_EVENT_FORM = {
   registrationOpen: true,
 };
 
-export function AdminPortal({ onBackToSite, onEventsChanged }) {
+export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(Boolean(auth));
   const [loginEmail, setLoginEmail] = useState('');
@@ -87,8 +90,9 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'sponsors' | 'events'
+  const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'sponsors' | 'events' | 'festivals'
   const [events, setEvents] = useState([]);
+  const [festivals, setFestivals] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [applications, setApplications] = useState([]);
   const [loadedEventId, setLoadedEventId] = useState('');
@@ -130,6 +134,16 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
     }
   };
 
+  const loadFestivalsList = async () => {
+    try {
+      const list = await fetchAllFestivals();
+      setFestivals(list);
+      onFestivalsChanged?.(list);
+    } catch (err) {
+      console.error('Failed to fetch festivals:', err);
+    }
+  };
+
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -146,6 +160,15 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
       })
       .catch((err) => {
         console.error('Failed to fetch events:', err);
+      });
+    fetchAllFestivals()
+      .then((list) => {
+        if (!active) return;
+        setFestivals(list);
+        onFestivalsChanged?.(list);
+      })
+      .catch((err) => {
+        console.error('Failed to fetch festivals:', err);
       });
     return () => {
       active = false;
@@ -758,6 +781,13 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
               >
                 <CalendarPlus size={16} /> Create &amp; Manage Events
               </button>
+              <button
+                type="button"
+                className={`admin-tab-btn ${activeTab === 'festivals' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('festivals')}
+              >
+                <Sparkles size={16} /> Create &amp; Manage Festivals
+              </button>
             </div>
 
             {adminNotice && (
@@ -981,6 +1011,14 @@ export function AdminPortal({ onBackToSite, onEventsChanged }) {
                 sponsors={sponsors}
                 loadingSponsors={loadingSponsors}
                 onSponsorsUpdated={handleSponsorsUpdated}
+                onNotice={setAdminNotice}
+              />
+            )}
+
+            {activeTab === 'festivals' && (
+              <AdminFestivalsPanel
+                festivals={festivals}
+                onReloadFestivals={loadFestivalsList}
                 onNotice={setAdminNotice}
               />
             )}

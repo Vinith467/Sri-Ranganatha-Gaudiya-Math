@@ -40,7 +40,58 @@ export async function deleteMathEvent(eventId) {
 export async function fetchAllMathEvents() {
   if (!isFirebaseConfigured || !db) return [];
   const snap = await getDocs(collection(db, 'events'));
-  return snap.docs.map((d) => normalizeEventMuttFields({ id: d.id, ...d.data() }));
+  return snap.docs
+    .map((d) => normalizeEventMuttFields({ id: d.id, ...d.data() }))
+    .filter((evt) => evt.entryType !== 'festival');
+}
+
+function sortFestivalList(list = []) {
+  return [...list].sort((a, b) => {
+    const tA = a.createdAt?.toMillis?.() ?? a.createdAtMs ?? 0;
+    const tB = b.createdAt?.toMillis?.() ?? b.createdAtMs ?? 0;
+    return tA - tB;
+  });
+}
+
+export async function fetchAllFestivals() {
+  if (!isFirebaseConfigured || !db) return [];
+  const snap = await getDocs(collection(db, 'events'));
+  const rows = snap.docs
+    .map((d) => normalizeEventMuttFields({ id: d.id, ...d.data() }))
+    .filter((evt) => evt.entryType === 'festival');
+  return sortFestivalList(rows);
+}
+
+export async function createFestivalEvent(festivalPayload) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  const ref = await addDoc(collection(db, 'events'), {
+    ...festivalPayload,
+    entryType: 'festival',
+    createdAtMs: Date.now(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function updateFestivalEvent(festivalId, updates) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  await updateDoc(doc(db, 'events', festivalId), {
+    ...updates,
+    entryType: 'festival',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteFestivalEvent(festivalId) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  await deleteDoc(doc(db, 'events', festivalId));
 }
 
 export async function submitEventApplication(eventId, applicationData) {
