@@ -1002,6 +1002,60 @@ img {
   text-decoration: underline;
 }
 
+.festival-share-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed var(--border-warm);
+}
+
+.festival-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.4rem 0.82rem;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.festival-share-btn:hover {
+  transform: translateY(-1px);
+}
+
+.festival-share-btn.is-whatsapp {
+  background: #edf8f1;
+  border: 1px solid #8fd1a8;
+  color: #166534;
+}
+
+.festival-share-btn.is-whatsapp:hover {
+  background: #dcfce7;
+  border-color: #22c55e;
+}
+
+.festival-share-btn.is-copy {
+  background: #faf5ec;
+  border: 1px solid var(--border-warm);
+  color: var(--maroon-deep);
+}
+
+.festival-share-btn.is-copy:hover {
+  border-color: var(--maroon);
+  background: #fffdf9;
+}
+
+.festival-share-btn.is-copy.is-copied {
+  background: rgba(59, 94, 71, 0.14);
+  border-color: rgba(59, 94, 71, 0.4);
+  color: var(--tulasi);
+}
+
 /* Seva Section */
 .seva-grid {
   display: grid;

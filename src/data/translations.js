@@ -55,6 +55,15 @@ export const UI_TRANSLATIONS = {
       allFilter: 'All',
       readMore: 'Read more',
       showLess: 'Show less',
+      shareWhatsApp: 'WhatsApp',
+      copyLink: 'Copy Link',
+      linkCopied: 'Copied!',
+      ekadashiWhyTitle: 'Why Observe Ekadashi?',
+      ekadashiWhyBody:
+        'Observing Ekadashi (Hari-vasara) with fasting, chanting the Holy Names, and devotion purifies the heart, frees us from past sins, and draws us closer to Lord Sri Krishna. Sharing Ekadashi with family & friends is a sacred gift!',
+      festivalShareInvite:
+        'Warmly inviting you and your family to join this auspicious celebration at Sri Ranganatha Gaudiya Mutt.',
+      readMorePrompt: 'Read full details & timings:',
     },
     sevaSection: {
       kicker: 'Bhakti & Offerings',
@@ -139,6 +148,15 @@ export const UI_TRANSLATIONS = {
       allFilter: 'ಎಲ್ಲಾ',
       readMore: 'ಹೆಚ್ಚು ಓದಿ',
       showLess: 'ಕಡಿಮೆ ತೋರಿಸಿ',
+      shareWhatsApp: 'ವಾಟ್ಸಾಪ್',
+      copyLink: 'ಲಿಂಕ್ ನಕಲಿಸಿ',
+      linkCopied: 'ನಕಲಾಗಿದೆ!',
+      ekadashiWhyTitle: 'ಏಕಾದಶಿ ವ್ರತ ಆಚರಣೆ ಏಕೆ?',
+      ekadashiWhyBody:
+        'ಉಪವಾಸ, ಹರಿನಾಮ ಜಪ ಮತ್ತು ಭಕ್ತಿಯೊಂದಿಗೆ ಏಕಾದಶಿ (ಹರಿವಾಸರ) ಆಚರಿಸುವುದರಿಂದ ಹೃದಯ ಶುದ್ಧವಾಗಿ ಪಾಪಗಳು ನಾಶವಾಗುತ್ತವೆ ಹಾಗೂ ಶ್ರೀಕೃಷ್ಣನ ಕೃಪೆ ಮತ್ತು ಸಾಮೀಪ್ಯ ಲಭಿಸುತ್ತದೆ. ಕುಟುಂಬ ಮತ್ತು ಸ್ನೇಹಿತರೊಂದಿಗೆ ಏಕಾದಶಿಯ ಮಹತ್ವವನ್ನು ಹಂಚಿಕೊಳ್ಳುವುದು ಮಹಾ ಪುಣ್ಯದ ಸೇವೆ!',
+      festivalShareInvite:
+        'ಶ್ರೀ ರಂಗನಾಥ ಗೌಡೀಯ ಮಠದಲ್ಲಿ ನಡೆಯುವ ಈ ಪವಿತ್ರ ಉತ್ಸವದಲ್ಲಿ ತಮ್ಮ ಕುಟುಂಬ ಮತ್ತು ಸ್ನೇಹಿತರೊಂದಿಗೆ ಪಾಲ್ಗೊಳ್ಳಲು ಆದರದ ಆಹ್ವಾನ.',
+      readMorePrompt: 'ಸಂಪೂರ್ಣ ವಿವರ ಮತ್ತು ಸಮಯಕ್ಕಾಗಿ:',
     },
     sevaSection: {
       kicker: 'ಭಕ್ತಿ ಮತ್ತು ಅರ್ಪಣೆಗಳು',

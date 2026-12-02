@@ -1,5 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp, Clock, MapPin } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Link2,
+  MapPin,
+  MessageCircle,
+} from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { FESTIVALS_TRANSLATIONS_KN, UI_TRANSLATIONS } from '../data/translations';
 import { CloudinaryImage } from './CloudinaryImage';
@@ -10,14 +19,97 @@ function hasLongDescription(text) {
   return text.trim().length > 120 || text.includes('\n');
 }
 
+function isEkadashiFestival(event) {
+  const combined = `${event?.category || ''} ${event?.title || ''} ${event?.displayTitle || ''}`.toLowerCase();
+  return combined.includes('ekadashi') || combined.includes('ಏಕಾದಶಿ');
+}
+
+function getFestivalShareUrl(eventId, lang) {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://www.srgmutt.com';
+  const params = new URLSearchParams();
+  if (eventId) params.set('id', eventId);
+  if (lang === 'kn') params.set('lang', 'kn');
+  return `${origin}/api/festival-share?${params.toString()}`;
+}
+
 export function FestivalsSection({ events }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [expandedIds, setExpandedIds] = useState({});
+  const [expandedIds, setExpandedIds] = useState(() => {
+    if (typeof window === 'undefined') return {};
+    const sharedId = new URLSearchParams(window.location.search).get('festival');
+    return sharedId ? { [sharedId]: true } : {};
+  });
+  const [copiedId, setCopiedId] = useState('');
   const { lang } = useLanguage();
   const t = UI_TRANSLATIONS[lang].festivalsSection;
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sharedId = new URLSearchParams(window.location.search).get('festival');
+    if (sharedId) {
+      document.getElementById('festivals')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, []);
+
   const toggleExpanded = (id) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleShareWhatsApp = (event) => {
+    const shareUrl = getFestivalShareUrl(event.id, lang);
+    const isEkadashi = isEkadashiFestival(event);
+    const detailsLine = [event.displayDate, event.displayTime, event.displayLocation]
+      .filter(Boolean)
+      .join(' • ');
+    const whyBlock = isEkadashi
+      ? `✨ *${t.ekadashiWhyTitle}*\n${t.ekadashiWhyBody}`
+      : `🙏 ${t.festivalShareInvite}`;
+    const excerpt = event.displayDescription
+      ? `\n\n${event.displayDescription.trim().slice(0, 220)}${
+          event.displayDescription.trim().length > 220 ? '...' : ''
+        }`
+      : '';
+
+    const message = [
+      `🙏 *${event.displayTitle}*`,
+      detailsLine ? `📅 ${detailsLine}` : '',
+      '',
+      whyBlock + excerpt,
+      '',
+      `🔗 ${t.readMorePrompt}`,
+      shareUrl,
+    ]
+      .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+      .join('\n');
+
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyShareLink = async (event) => {
+    const shareUrl = getFestivalShareUrl(event.id, lang);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = shareUrl;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+      setCopiedId(event.id);
+      setTimeout(() => {
+        setCopiedId((prev) => (prev === event.id ? '' : prev));
+      }, 2500);
+    } catch {
+      window.prompt('Copy festival link:', shareUrl);
+    }
   };
 
   const localizedEvents = useMemo(() => {
@@ -92,6 +184,7 @@ export function FestivalsSection({ events }) {
           {filteredEvents.map((event) => {
             const showReadMore = hasLongDescription(event.displayDescription);
             const isExpanded = Boolean(expandedIds[event.id]);
+            const isCopied = copiedId === event.id;
 
             return (
               <article key={event.id} className="event-card">
@@ -141,6 +234,25 @@ export function FestivalsSection({ events }) {
                       {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                     </button>
                   )}
+
+                  <div className="festival-share-bar">
+                    <button
+                      type="button"
+                      className="festival-share-btn is-whatsapp"
+                      onClick={() => handleShareWhatsApp(event)}
+                    >
+                      <MessageCircle size={14} />
+                      <span>{t.shareWhatsApp}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`festival-share-btn is-copy ${isCopied ? 'is-copied' : ''}`}
+                      onClick={() => handleCopyShareLink(event)}
+                    >
+                      {isCopied ? <Check size={14} /> : <Link2 size={14} />}
+                      <span>{isCopied ? t.linkCopied : t.copyLink}</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             );
