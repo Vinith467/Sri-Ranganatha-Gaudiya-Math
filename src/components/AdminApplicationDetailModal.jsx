@@ -34,6 +34,7 @@ export function AdminApplicationDetailModal({
   eventId,
   onClose,
   onApplicationUpdated,
+  onOpenFullEditor,
   onError,
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -235,7 +236,13 @@ export function AdminApplicationDetailModal({
             <button
               type="button"
               className={`btn btn-sm ${isEditing ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setIsEditing((v) => !v)}
+              onClick={() => {
+                if (onOpenFullEditor) {
+                  onOpenFullEditor(app);
+                } else {
+                  setIsEditing((v) => !v);
+                }
+              }}
             >
               <Pencil size={14} /> {isEditing ? 'Cancel Edit' : 'Edit / Fill Fields'}
             </button>

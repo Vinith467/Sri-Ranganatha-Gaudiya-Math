@@ -49,6 +49,7 @@ import {
 import { AdminApplicationDetailModal } from './AdminApplicationDetailModal';
 import { AdminEventSponsorsPanel } from './AdminEventSponsorsPanel';
 import { AdminFestivalsPanel } from './AdminFestivalsPanel';
+import { EventRegistrationPage } from './EventRegistrationPage';
 import { TilakEmblem } from './SacredMotifs';
 
 function isPdfDocument(app) {
@@ -102,6 +103,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [viewingApp, setViewingApp] = useState(null);
+  const [editingAppInForm, setEditingAppInForm] = useState(null);
 
   const [newEvent, setNewEvent] = useState(EMPTY_EVENT_FORM);
   const [editingEventId, setEditingEventId] = useState(null);
@@ -547,6 +549,30 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  if (editingAppInForm) {
+    const editingEventObj =
+      events.find((evt) => evt.id === selectedEventId) || {
+        id: selectedEventId,
+        title: editingAppInForm.eventTitle || 'Padayatra Application',
+      };
+    return (
+      <EventRegistrationPage
+        event={editingEventObj}
+        editingApplication={editingAppInForm}
+        onBack={() => {
+          setEditingAppInForm(null);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onApplicationSaved={(updatedApp) => {
+          handleApplicationUpdated(updatedApp);
+          setEditingAppInForm(null);
+          setViewingApp(updatedApp);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+    );
+  }
 
   return (
     <div className="admin-portal-page">
@@ -1284,6 +1310,11 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
           eventId={selectedEventId}
           onClose={() => setViewingApp(null)}
           onApplicationUpdated={handleApplicationUpdated}
+          onOpenFullEditor={(targetApp) => {
+            setViewingApp(null);
+            setEditingAppInForm(targetApp);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onError={(msg) => setAdminNotice(msg)}
         />
       )}

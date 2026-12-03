@@ -14,6 +14,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Save,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -29,7 +30,10 @@ import {
   saveRegistrationDraft,
 } from '../lib/draftStorage';
 import { formatAadhaarInput, getPadayatriSeniority } from '../lib/padayatraHelpers';
-import { submitEventApplication } from '../services/eventService';
+import {
+  submitEventApplication,
+  updateEventApplication,
+} from '../services/eventService';
 import { CameraCaptureModal } from './CameraCaptureModal';
 
 function getTodayIso() {
@@ -87,14 +91,81 @@ function getInitialForm() {
   };
 }
 
-export function EventRegistrationPage({ event, onBack }) {
+function mapApplicationToWizard(app) {
+  const rawHeard = app?.heardAboutUs || '';
+  const isOther = rawHeard.startsWith('Other: ');
+  const normalizedHeard = isOther
+    ? 'Other'
+    : rawHeard === 'Math / Temple Visit'
+      ? 'Mutt / Temple Visit'
+      : rawHeard;
+
+  return {
+    consent: {
+      fullName: app?.declaration?.fullName || app?.fullName || '',
+      relationType: app?.declaration?.relationType || 'S/o',
+      guardianName: app?.declaration?.guardianName || app?.guardianName || '',
+      age: String(app?.declaration?.age ?? app?.age ?? ''),
+      address: app?.declaration?.address || app?.address || '',
+      phone: app?.declaration?.phone || app?.phone || '',
+      declarationDate: app?.declaration?.declarationDate || getTodayIso(),
+      acknowledged: Boolean(app?.declaration?.acknowledged),
+    },
+    form: {
+      aadhaarNumber: app?.aadhaarNumber || '',
+      gender: app?.gender || 'Male',
+      email: app?.email || '',
+      education: app?.education || '',
+      occupation: app?.occupation || '',
+      dob: app?.dob || '',
+      familyConsentName: app?.familyConsent?.name || '',
+      familyConsentRelation: app?.familyConsent?.relation || 'Father',
+      familyConsentConfirmed: Boolean(app?.familyConsent?.confirmed),
+      children: Array.isArray(app?.children) ? app.children : [],
+      emergencyName: app?.emergencyContact?.name || '',
+      emergencyPhone: app?.emergencyContact?.phone || '',
+      bloodGroup: app?.health?.bloodGroup || 'O+',
+      diabetes: app?.health?.diabetes || 'No',
+      bpOrVision: app?.health?.bpOrVision || 'No',
+      surgeryUndergone: app?.health?.surgeryUndergone || 'No',
+      surgeryDetails: app?.health?.surgeryDetails || '',
+      pastPadayatraCount: String(app?.pastPadayatraCount ?? 0),
+      heardAboutUs: normalizedHeard,
+      heardAboutUsOther: isOther ? rawHeard.slice(7) : '',
+      purpose: app?.purpose || '',
+      recommenderName: app?.recommendation?.name || '',
+      recommenderNote: app?.recommendation?.note || '',
+      place: app?.selfDeclarationSignOff?.place || 'Bengaluru',
+      signDate: app?.selfDeclarationSignOff?.date || getTodayIso(),
+      digitalSignature: app?.selfDeclarationSignOff?.signature || app?.fullName || '',
+      finalAgreed: Boolean(app?.selfDeclarationSignOff?.agreed),
+    },
+  };
+}
+
+export function EventRegistrationPage({
+  event,
+  onBack,
+  editingApplication = null,
+  onApplicationSaved,
+}) {
   const { lang, toggleLang } = useLanguage();
   const t = REGISTRATION_TEXT[lang];
   const eventTitle = lang === 'kn' && event.titleKn ? event.titleKn : event.title;
+  const isEditMode = Boolean(editingApplication);
 
-  const initialDraft = useMemo(() => loadRegistrationDraft(event.id), [event.id]);
+  const initialEditData = useMemo(
+    () => (editingApplication ? mapApplicationToWizard(editingApplication) : null),
+    [editingApplication]
+  );
+
+  const initialDraft = useMemo(
+    () => (isEditMode ? null : loadRegistrationDraft(event.id)),
+    [event.id, isEditMode]
+  );
 
   const [step, setStep] = useState(() => {
+    if (isEditMode) return 1;
     const savedStep = initialDraft?.step;
     return [1, 2, 3, 4].includes(savedStep) ? savedStep : 1;
   });
@@ -106,21 +177,24 @@ export function EventRegistrationPage({ event, onBack }) {
 
   const [consent, setConsent] = useState(() => ({
     ...getInitialConsent(),
-    ...(initialDraft?.consent || {}),
+    ...(isEditMode ? initialEditData?.consent : initialDraft?.consent || {}),
   }));
 
   const [photoFile, setPhotoFile] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoPreview, setPhotoPreview] = useState(() =>
+    isEditMode ? editingApplication?.photoUrl || '' : ''
+  );
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [aadhaarFile, setAadhaarFile] = useState(null);
 
   const [form, setForm] = useState(() => ({
     ...getInitialForm(),
-    ...(initialDraft?.form || {}),
+    ...(isEditMode ? initialEditData?.form : initialDraft?.form || {}),
   }));
 
-  // Restore any cached Photo / Aadhaar File blobs from IndexedDB on mount
+  // Restore any cached Photo / Aadhaar File blobs from IndexedDB on mount (public form only)
   useEffect(() => {
+    if (isEditMode) return;
     let active = true;
     loadDraftFiles(event.id).then(({ photoFile: cachedPhoto, aadhaarFile: cachedAadhaar }) => {
       if (!active) return;
@@ -139,18 +213,18 @@ export function EventRegistrationPage({ event, onBack }) {
     return () => {
       active = false;
     };
-  }, [event.id]);
+  }, [event.id, isEditMode]);
 
-  // Persist draft fields + active step to localStorage whenever edited
+  // Persist draft fields + active step to localStorage whenever edited (public form only)
   useEffect(() => {
-    if (step === 'success') return;
+    if (isEditMode || step === 'success') return;
     saveRegistrationDraft(event.id, {
       step,
       consent,
       form,
       updatedAt: Date.now(),
     });
-  }, [event.id, step, consent, form]);
+  }, [event.id, step, consent, form, isEditMode]);
 
   const seniorityInfo = useMemo(
     () => getPadayatriSeniority(form.pastPadayatraCount, lang),
@@ -163,7 +237,7 @@ export function EventRegistrationPage({ event, onBack }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setPhotoFile(file);
-    saveDraftFile(event.id, 'photo', file);
+    if (!isEditMode) saveDraftFile(event.id, 'photo', file);
     const reader = new FileReader();
     reader.onload = () => setPhotoPreview(String(reader.result || ''));
     reader.readAsDataURL(file);
@@ -173,7 +247,7 @@ export function EventRegistrationPage({ event, onBack }) {
     const file = e.target.files?.[0];
     if (!file) return;
     setAadhaarFile(file);
-    saveDraftFile(event.id, 'aadhaar', file);
+    if (!isEditMode) saveDraftFile(event.id, 'aadhaar', file);
   };
 
   const handleClearDraft = async () => {
@@ -250,8 +324,8 @@ export function EventRegistrationPage({ event, onBack }) {
     scrollTop();
   };
 
-  const handleSubmitApplication = async (e) => {
-    e.preventDefault();
+  const handleSaveOrSubmit = async (e) => {
+    if (e) e.preventDefault();
     setErrorMsg('');
     setIsSubmitting(true);
     try {
@@ -261,24 +335,35 @@ export function EventRegistrationPage({ event, onBack }) {
         aadhaarFile ? uploadToCloudinary(aadhaarFile, `${folder}/aadhaar`) : Promise.resolve(null),
       ]);
 
-      const applicationNo = generateApplicationNo();
+      const applicationNo = isEditMode
+        ? editingApplication.applicationNo || editingApplication.id
+        : generateApplicationNo();
 
       const payload = {
         applicationNo,
         eventId: event.id,
         eventTitle: event.title,
-        languageSubmitted: lang,
+        languageSubmitted: isEditMode
+          ? editingApplication.languageSubmitted || lang
+          : lang,
         fullName: consent.fullName.trim(),
         phone: consent.phone.trim(),
         email: form.email.trim(),
-        photoUrl: photoUpload?.secure_url || '',
-        photoPublicId: photoUpload?.public_id || '',
+        photoUrl: photoUpload?.secure_url || (isEditMode ? editingApplication.photoUrl || '' : ''),
+        photoPublicId:
+          photoUpload?.public_id || (isEditMode ? editingApplication.photoPublicId || '' : ''),
         aadhaarNumber: form.aadhaarNumber.trim(),
-        aadhaarUrl: aadhaarUpload?.secure_url || '',
-        aadhaarPublicId: aadhaarUpload?.public_id || '',
-        aadhaarFormat: aadhaarUpload?.format || '',
-        aadhaarResourceType: aadhaarUpload?.resource_type || 'image',
-        aadhaarOriginalName: aadhaarFile?.name || '',
+        aadhaarUrl:
+          aadhaarUpload?.secure_url || (isEditMode ? editingApplication.aadhaarUrl || '' : ''),
+        aadhaarPublicId:
+          aadhaarUpload?.public_id || (isEditMode ? editingApplication.aadhaarPublicId || '' : ''),
+        aadhaarFormat:
+          aadhaarUpload?.format || (isEditMode ? editingApplication.aadhaarFormat || '' : ''),
+        aadhaarResourceType:
+          aadhaarUpload?.resource_type ||
+          (isEditMode ? editingApplication.aadhaarResourceType || 'image' : 'image'),
+        aadhaarOriginalName:
+          aadhaarFile?.name || (isEditMode ? editingApplication.aadhaarOriginalName || '' : ''),
         pastPadayatraCount: seniorityInfo.count,
         seniorityTier: seniorityInfo.tier,
         seniorityLabel: seniorityInfo.shortLabel,
@@ -335,6 +420,15 @@ export function EventRegistrationPage({ event, onBack }) {
         },
       };
 
+      if (isEditMode) {
+        await updateEventApplication(event.id, editingApplication.id, payload);
+        onApplicationSaved?.({
+          ...editingApplication,
+          ...payload,
+        });
+        return;
+      }
+
       await submitEventApplication(event.id, payload);
       await clearRegistrationDraft(event.id);
       saveActiveRegistrationEvent(null);
@@ -356,7 +450,7 @@ export function EventRegistrationPage({ event, onBack }) {
         <div className="container reg-topbar-inner">
           <div className="reg-brand-left">
             <button type="button" className="btn btn-outline btn-sm" onClick={onBack}>
-              <ArrowLeft size={15} /> {t.backToEvents}
+              <ArrowLeft size={15} /> {isEditMode ? 'Back to Admin Portal' : t.backToEvents}
             </button>
             <div className="reg-brand-title">
               <img
@@ -365,7 +459,11 @@ export function EventRegistrationPage({ event, onBack }) {
                 className="brand-logo-img brand-logo-sm"
               />
               <div>
-                <span className="admin-brand-kicker">{t.samitiSubtitle}</span>
+                <span className="admin-brand-kicker">
+                  {isEditMode
+                    ? `Admin Edit • Ref ${editingApplication.applicationNo || editingApplication.id}`
+                    : t.samitiSubtitle}
+                </span>
                 <h1>{eventTitle}</h1>
               </div>
             </div>
@@ -411,19 +509,40 @@ export function EventRegistrationPage({ event, onBack }) {
                 })}
               </nav>
               <div className="draft-status-strip">
-                <span>
-                  {lang === 'kn'
-                    ? 'ವಿವರಗಳು ಸ್ವಯಂ-ಉಳಿಸಲ್ಪಡುತ್ತವೆ (ರಿಫ್ರೆಶ್ ಆದರೂ ಉಳಿಯುತ್ತದೆ)'
-                    : 'Progress auto-saved locally (preserved on refresh)'}
-                </span>
-                <button
-                  type="button"
-                  className="draft-reset-btn"
-                  onClick={handleClearDraft}
-                >
-                  <RotateCcw size={13} />{' '}
-                  {lang === 'kn' ? 'ಫಾರ್ಮ್ ತೆರವುಗೊಳಿಸಿ' : 'Clear Draft'}
-                </button>
+                {isEditMode ? (
+                  <>
+                    <span>
+                      Editing saved application for{' '}
+                      <strong>{editingApplication.fullName || 'Applicant'}</strong> • Jump to any
+                      step to fill missing fields
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={isSubmitting}
+                      onClick={() => handleSaveOrSubmit()}
+                    >
+                      <Save size={14} />{' '}
+                      {isSubmitting ? 'Saving Updates...' : 'Save Application Changes'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {lang === 'kn'
+                        ? 'ವಿವರಗಳು ಸ್ವಯಂ-ಉಳಿಸಲ್ಪಡುತ್ತವೆ (ರಿಫ್ರೆಶ್ ಆದರೂ ಉಳಿಯುತ್ತದೆ)'
+                        : 'Progress auto-saved locally (preserved on refresh)'}
+                    </span>
+                    <button
+                      type="button"
+                      className="draft-reset-btn"
+                      onClick={handleClearDraft}
+                    >
+                      <RotateCcw size={13} />{' '}
+                      {lang === 'kn' ? 'ಫಾರ್ಮ್ ತೆರವುಗೊಳಿಸಿ' : 'Clear Draft'}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -617,14 +736,16 @@ export function EventRegistrationPage({ event, onBack }) {
               <div className="wizard-group">
                 <h4>{t.sections.uploads}</h4>
                 <div className="form-grid-2">
-                  <div className={`upload-drop-card ${photoFile ? 'is-uploaded' : ''}`}>
+                  <div className={`upload-drop-card ${photoFile || photoPreview ? 'is-uploaded' : ''}`}>
                     <div className="upload-drop-info">
                       <strong>{t.fields.photo}</strong>
                       <p>{t.fields.photoHint}</p>
                       <div className="photo-action-row">
                         <label className="btn btn-outline btn-sm upload-btn-label">
                           <Upload size={15} />
-                          <span>{photoFile ? t.changePhotoBtn : t.choosePhotoBtn}</span>
+                          <span>
+                            {photoFile || photoPreview ? t.changePhotoBtn : t.choosePhotoBtn}
+                          </span>
                           <input
                             type="file"
                             accept="image/*"
@@ -651,13 +772,23 @@ export function EventRegistrationPage({ event, onBack }) {
                     )}
                   </div>
 
-                  <div className={`upload-drop-card ${aadhaarFile ? 'is-uploaded' : ''}`}>
+                  <div
+                    className={`upload-drop-card ${
+                      aadhaarFile || (isEditMode && editingApplication?.aadhaarUrl)
+                        ? 'is-uploaded'
+                        : ''
+                    }`}
+                  >
                     <div className="upload-drop-info">
                       <strong>{t.fields.aadhaar}</strong>
                       <p>{t.fields.aadhaarHint}</p>
                       <label className="btn btn-outline btn-sm upload-btn-label">
                         <FileText size={15} />
-                        <span>{aadhaarFile ? t.changeAadhaarBtn : t.chooseAadhaarBtn}</span>
+                        <span>
+                          {aadhaarFile || (isEditMode && editingApplication?.aadhaarUrl)
+                            ? t.changeAadhaarBtn
+                            : t.chooseAadhaarBtn}
+                        </span>
                         <input
                           type="file"
                           accept="image/*,application/pdf"
@@ -665,8 +796,21 @@ export function EventRegistrationPage({ event, onBack }) {
                           hidden
                         />
                       </label>
-                      {aadhaarFile && (
+                      {aadhaarFile ? (
                         <span className="file-selected-tag">✓ {aadhaarFile.name}</span>
+                      ) : (
+                        isEditMode &&
+                        editingApplication?.aadhaarUrl && (
+                          <a
+                            href={editingApplication.aadhaarUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="file-selected-tag"
+                            style={{ textDecoration: 'underline' }}
+                          >
+                            ✓ Aadhaar on file (View)
+                          </a>
+                        )
                       )}
                     </div>
                   </div>
@@ -1099,7 +1243,7 @@ export function EventRegistrationPage({ event, onBack }) {
 
           {/* STEP 4: Rules, Self-Declaration & Submit */}
           {step === 4 && (
-            <form className="wizard-card" onSubmit={handleSubmitApplication}>
+            <form className="wizard-card" onSubmit={handleSaveOrSubmit}>
               <div className="wizard-card-head">
                 <span className="reg-step-pill">{t.step4Badge}</span>
                 <h2>{t.sections.rules}</h2>
@@ -1191,7 +1335,13 @@ export function EventRegistrationPage({ event, onBack }) {
                   <ArrowLeft size={16} /> {t.prevStep}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                  {isSubmitting ? t.fields.submitting : t.fields.submitApp}
+                  {isSubmitting
+                    ? isEditMode
+                      ? 'Saving Changes...'
+                      : t.fields.submitting
+                    : isEditMode
+                      ? 'Save Application Changes'
+                      : t.fields.submitApp}
                 </button>
               </div>
             </form>
@@ -1231,7 +1381,7 @@ export function EventRegistrationPage({ event, onBack }) {
           onCapture={(file, dataUrl) => {
             setPhotoFile(file);
             setPhotoPreview(dataUrl);
-            saveDraftFile(event.id, 'photo', file);
+            if (!isEditMode) saveDraftFile(event.id, 'photo', file);
             setShowCameraModal(false);
           }}
         />
