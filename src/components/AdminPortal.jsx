@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -32,6 +32,7 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { uploadToCloudinary } from '../lib/cloudinary';
@@ -101,6 +102,8 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [loadedSponsorsEventId, setLoadedSponsorsEventId] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [sortOrder, setSortOrder] = useState('name-asc'); // 'name-asc' | 'name-desc' | 'newest'
+  const appsTableWrapRef = useRef(null);
 
   const [viewingApp, setViewingApp] = useState(null);
   const [editingAppInForm, setEditingAppInForm] = useState(null);
@@ -244,7 +247,9 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const filteredApplications = useMemo(() => {
     if (!user || !selectedEventId) return [];
     const q = searchTerm.trim().toLowerCase();
-    return applications.filter((a) => {
+    const compactQ = q.replace(/\s+/g, '');
+
+    const filtered = applications.filter((a) => {
       const currentStatus = a.officeStatus || 'Pending';
       if (statusFilter !== 'All' && currentStatus !== statusFilter) return false;
       if (!q) return true;
@@ -260,9 +265,26 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
         currentStatus,
       ]
         .filter(Boolean)
-        .some((val) => String(val).toLowerCase().includes(q));
+        .some((val) => {
+          const text = String(val).toLowerCase();
+          if (text.includes(q)) return true;
+          if (compactQ && text.replace(/\s+/g, '').includes(compactQ)) return true;
+          return false;
+        });
     });
-  }, [applications, searchTerm, statusFilter, user, selectedEventId]);
+
+    if (sortOrder === 'newest') return filtered;
+
+    return [...filtered].sort((a, b) => {
+      const nameA = String(a.fullName || '').trim();
+      const nameB = String(b.fullName || '').trim();
+      if (!nameA && !nameB) return 0;
+      if (!nameA) return 1;
+      if (!nameB) return -1;
+      const cmp = nameA.localeCompare(nameB, 'en', { sensitivity: 'base' });
+      return sortOrder === 'name-desc' ? -cmp : cmp;
+    });
+  }, [applications, searchTerm, statusFilter, sortOrder, user, selectedEventId]);
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
@@ -847,15 +869,38 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                       </select>
                     </label>
 
-                    <div className="toolbar-search">
-                      <Search size={15} />
-                      <input
-                        type="text"
-                        placeholder="Search name, phone, email, Aadhaar, seniority..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                      />
-                    </div>
+                    <form
+                      className="toolbar-search-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        appsTableWrapRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      <div className="toolbar-search">
+                        <Search size={15} />
+                        <input
+                          type="text"
+                          placeholder="Search by name, phone, Aadhaar number, or email..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          aria-label="Search applications by name, phone, Aadhaar number, or email"
+                        />
+                        {searchTerm && (
+                          <button
+                            type="button"
+                            className="toolbar-search-clear"
+                            onClick={() => setSearchTerm('')}
+                            aria-label="Clear search"
+                            title="Clear search"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <button type="submit" className="btn btn-primary btn-sm toolbar-search-btn">
+                        <Search size={14} /> Search
+                      </button>
+                    </form>
 
                     <button
                       type="button"
@@ -880,10 +925,24 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                         </button>
                       ))}
                     </div>
-                    <span className="excel-row-count">
-                      Showing <strong>{filteredApplications.length}</strong> of{' '}
-                      <strong>{applications.length}</strong> applications
-                    </span>
+                    <div className="excel-toolbar-right">
+                      <label className="toolbar-select">
+                        <span>Sort:</span>
+                        <select
+                          value={sortOrder}
+                          onChange={(e) => setSortOrder(e.target.value)}
+                          aria-label="Sort applications"
+                        >
+                          <option value="name-asc">Alphabetical (A → Z)</option>
+                          <option value="name-desc">Alphabetical (Z → A)</option>
+                          <option value="newest">Newest First</option>
+                        </select>
+                      </label>
+                      <span className="excel-row-count">
+                        Showing <strong>{filteredApplications.length}</strong> of{' '}
+                        <strong>{applications.length}</strong> applications
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -903,12 +962,32 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                     <p>No applications match this filter yet.</p>
                   </div>
                 ) : (
-                  <div className="excel-table-wrap">
+                  <div className="excel-table-wrap" ref={appsTableWrapRef}>
                     <table className="excel-table">
                       <thead>
                         <tr>
                           <th className="col-ref"># / Ref</th>
-                          <th>Name</th>
+                          <th>
+                            <button
+                              type="button"
+                              className="table-sort-th-btn"
+                              onClick={() =>
+                                setSortOrder((prev) =>
+                                  prev === 'name-asc' ? 'name-desc' : 'name-asc'
+                                )
+                              }
+                              title="Toggle alphabetical sort"
+                            >
+                              Name{' '}
+                              <span>
+                                {sortOrder === 'name-asc'
+                                  ? '↑ A–Z'
+                                  : sortOrder === 'name-desc'
+                                    ? '↓ Z–A'
+                                    : ''}
+                              </span>
+                            </button>
+                          </th>
                           <th>Phone</th>
                           <th className="col-center">Photo</th>
                           <th>Aadhaar</th>
