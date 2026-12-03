@@ -83,6 +83,24 @@ const EMPTY_EVENT_FORM = {
   registrationOpen: true,
 };
 
+const VALID_ADMIN_TABS = ['applications', 'sponsors', 'events', 'festivals'];
+const ADMIN_EVENT_SESSION_KEY = 'srgm_admin_selected_event';
+
+function getTabFromHash() {
+  if (typeof window === 'undefined') return 'applications';
+  const match = window.location.hash.match(/^#admin\/([a-z]+)/i);
+  const tab = match?.[1]?.toLowerCase();
+  return VALID_ADMIN_TABS.includes(tab) ? tab : 'applications';
+}
+
+function getSavedAdminEventId() {
+  try {
+    return sessionStorage.getItem(ADMIN_EVENT_SESSION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(Boolean(auth));
@@ -92,10 +110,10 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'sponsors' | 'events' | 'festivals'
+  const [activeTab, setActiveTab] = useState(() => getTabFromHash()); // 'applications' | 'sponsors' | 'events' | 'festivals'
   const [events, setEvents] = useState([]);
   const [festivals, setFestivals] = useState([]);
-  const [selectedEventId, setSelectedEventId] = useState('');
+  const [selectedEventId, setSelectedEventId] = useState(() => getSavedAdminEventId());
   const [applications, setApplications] = useState([]);
   const [loadedEventId, setLoadedEventId] = useState('');
   const [sponsors, setSponsors] = useState([]);
@@ -116,6 +134,24 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [autoTranslateEnabled, setAutoTranslateEnabled] = useState(true);
   const [translatingAll, setTranslatingAll] = useState(false);
   const [adminNotice, setAdminNotice] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const nextHash = activeTab === 'applications' ? '#admin' : `#admin/${activeTab}`;
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    try {
+      if (selectedEventId) {
+        sessionStorage.setItem(ADMIN_EVENT_SESSION_KEY, selectedEventId);
+      }
+    } catch {
+      // Ignore private browsing storage limits
+    }
+  }, [selectedEventId]);
 
   useEffect(() => {
     if (!auth) return;

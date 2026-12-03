@@ -23,6 +23,11 @@ import { VisitFooterSection } from './components/VisitFooterSection';
 import { EventRegistrationPage } from './components/EventRegistrationPage';
 import { AdminPortal } from './components/AdminPortal';
 
+function isAdminHash() {
+  if (typeof window === 'undefined') return false;
+  return /^#admin(\/|$)/i.test(window.location.hash || '');
+}
+
 export function App() {
   const [landingData, setLandingData] = useState({
     source: 'local-defaults',
@@ -35,7 +40,15 @@ export function App() {
   });
 
   const [selectedEvent, setSelectedEvent] = useState(() => loadActiveRegistrationEvent());
-  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(() => isAdminHash());
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      setIsAdminOpen(isAdminHash());
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -81,6 +94,9 @@ export function App() {
     return (
       <AdminPortal
         onBackToSite={() => {
+          if (window.location.hash.startsWith('#admin')) {
+            window.history.replaceState(null, '', '#home');
+          }
           setIsAdminOpen(false);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -104,6 +120,9 @@ export function App() {
       <Navbar
         siteInfo={landingData.siteInfo}
         onOpenAdmin={() => {
+          if (!isAdminHash()) {
+            window.location.hash = '#admin';
+          }
           setIsAdminOpen(true);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
