@@ -162,7 +162,7 @@ export function LeafletRouteMap({
     };
   }, []);
 
-  // Swap clean Street (CartoDB Voyager) / Satellite (Esri World Imagery + labels)
+  // Swap clean Esri World Street Map / Satellite (Esri World Imagery + road & place labels)
   useEffect(() => {
     const baseTiles = baseTilesRef.current;
     if (!baseTiles) return;
@@ -173,23 +173,32 @@ export function LeafletRouteMap({
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
           attribution: 'Tiles &copy; Esri',
-          maxZoom: 19,
+          maxNativeZoom: 18,
+          maxZoom: 20,
         }
       ).addTo(baseTiles);
 
       L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
         {
-          subdomains: 'abcd',
+          maxNativeZoom: 18,
+          maxZoom: 20,
+        }
+      ).addTo(baseTiles);
+
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxNativeZoom: 18,
           maxZoom: 20,
         }
       ).addTo(baseTiles);
     } else {
       L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         {
-          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-          subdomains: 'abcd',
+          attribution: 'Tiles &copy; Esri',
+          maxNativeZoom: 18,
           maxZoom: 20,
         }
       ).addTo(baseTiles);
