@@ -5170,3 +5170,24 @@ img {
   color: var(--ink-muted);
   line-height: 1.4;
 }
+
+.google-route-canvas {
+  width: 100%;
+  border-radius: 14px;
+  z-index: 1;
+}
+
+.route-sync-pill {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  background: #eaf7ee;
+  color: #166534;
+  border: 1px solid rgba(22, 101, 52, 0.22);
+}
+
+.leaflet-tile-pane img {
+  outline: 1px solid transparent;
+}

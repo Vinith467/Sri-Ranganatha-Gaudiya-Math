@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -16,10 +16,17 @@ import {
   Utensils,
 } from 'lucide-react';
 import {
+  fetchGoogleRoadRoute,
+  getGooglePlaceCoordinates,
+  isGoogleMapsConfigured,
+  searchGooglePlaces,
+} from '../lib/googleMaps';
+import {
   computeTotalPathKm,
   fetchRoadRouteGeometry,
   formatTrackerAgo,
   inferWaypointType,
+  parseCoordsOrMapsUrl,
   searchPlacesAutocomplete,
 } from '../lib/routeHelpers';
 import {
@@ -27,7 +34,7 @@ import {
   saveEventRoute,
   subscribeEventLiveTrackers,
 } from '../services/eventService';
-import { LeafletRouteMap } from './LeafletRouteMap';
+import { RouteMapView } from './RouteMapView';
 
 const STOP_TYPE_OPTIONS = [
   { value: 'start', label: 'Start', icon: Flag },
@@ -75,6 +82,7 @@ function AdminRouteMapEditor({
   );
   const [saving, setSaving] = useState(false);
   const [calculatingPath, setCalculatingPath] = useState(false);
+  const [autoSyncLabel, setAutoSyncLabel] = useState('Synced live');
 
   const [placeQuery, setPlaceQuery] = useState('');
   const [placeResults, setPlaceResults] = useState([]);
@@ -82,6 +90,9 @@ function AdminRouteMapEditor({
   const [focusTarget, setFocusTarget] = useState(null);
   const [fitTrigger, setFitTrigger] = useState(0);
   const [liveTrackers, setLiveTrackers] = useState([]);
+
+  const dirtyRef = useRef(false);
+  const googleActive = isGoogleMapsConfigured();
 
   // Subscribe to live Padayatris for the selected event
   useEffect(() => {
@@ -100,6 +111,56 @@ function AdminRouteMapEditor({
     return () => unsub();
   }, [selectedEventId, onNotice]);
 
+  // Auto-save any route edits to Firestore so Public & Admin stay in sync automatically
+  useEffect(() => {
+    if (!selectedEventId || !dirtyRef.current) return () => {};
+
+    const timer = setTimeout(async () => {
+      setAutoSyncLabel('Saving live...');
+      try {
+        const distanceToSave = routeDistanceKm || computeTotalPathKm(routePath);
+        const saved = await saveEventRoute(selectedEventId, {
+          routeEnabled,
+          routeName: routeName || selectedEvent?.title || '',
+          routeWaypoints: waypoints,
+          routePath,
+          routeDistanceKm: distanceToSave,
+        });
+        dirtyRef.current = false;
+        setAutoSyncLabel('Saved live to website');
+        onRouteSaved?.(selectedEventId, saved);
+      } catch {
+        setAutoSyncLabel('Auto-save pending (click Save)');
+      }
+    }, 550);
+
+    return () => clearTimeout(timer);
+  }, [
+    selectedEventId,
+    selectedEvent?.title,
+    routeEnabled,
+    routeName,
+    waypoints,
+    routePath,
+    routeDistanceKm,
+    onRouteSaved,
+  ]);
+
+  const runPlaceLookup = async (q, bias) => {
+    const directCoords = parseCoordsOrMapsUrl(q);
+    if (directCoords) return [directCoords];
+
+    if (googleActive && !/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(q)) {
+      try {
+        const gResults = await searchGooglePlaces(q, bias);
+        if (gResults.length > 0) return gResults;
+      } catch {
+        // Fallback to server proxy
+      }
+    }
+    return searchPlacesAutocomplete(q, bias);
+  };
+
   // Rapido/Google-Maps style live type-as-you-type autocomplete (debounced 260ms)
   useEffect(() => {
     const q = placeQuery.trim();
@@ -110,7 +171,7 @@ function AdminRouteMapEditor({
     const timer = setTimeout(async () => {
       if (active) setSearchingPlaces(true);
       try {
-        const results = await searchPlacesAutocomplete(q, bias);
+        const results = await runPlaceLookup(q, bias);
         if (active) setPlaceResults(results);
       } catch {
         if (active) setPlaceResults([]);
@@ -123,19 +184,28 @@ function AdminRouteMapEditor({
       active = false;
       clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placeQuery, waypoints]);
 
   const visiblePlaceResults = placeQuery.trim().length >= 2 ? placeResults : [];
 
   const rebuildRoadPath = async (nextWaypoints) => {
     if (nextWaypoints.length < 2) {
+      dirtyRef.current = true;
       setRoutePath([]);
       setRouteDistanceKm(0);
       return { routePath: [], distanceKm: 0 };
     }
     setCalculatingPath(true);
     try {
-      const result = await fetchRoadRouteGeometry(nextWaypoints);
+      let result = null;
+      if (googleActive) {
+        result = await fetchGoogleRoadRoute(nextWaypoints);
+      }
+      if (!result) {
+        result = await fetchRoadRouteGeometry(nextWaypoints);
+      }
+      dirtyRef.current = true;
       setRoutePath(result.routePath);
       setRouteDistanceKm(result.distanceKm);
       return result;
@@ -163,6 +233,8 @@ function AdminRouteMapEditor({
       lng: Number(lng),
     };
     const nextWaypoints = [...waypoints, nextStop];
+    dirtyRef.current = true;
+    setAutoSyncLabel('Saving live...');
     setWaypoints(nextWaypoints);
     setFocusTarget({ lat: nextStop.lat, lng: nextStop.lng, ts: Date.now() });
     if (typeToUse === 'start') {
@@ -173,6 +245,32 @@ function AdminRouteMapEditor({
     }
   };
 
+  const handleSelectSearchPlace = async (place) => {
+    let resolved = place;
+    if (place.needsDetails && place.placeId) {
+      setSearchingPlaces(true);
+      try {
+        const coords = await getGooglePlaceCoordinates(place.placeId);
+        resolved = { ...place, ...coords };
+      } catch (err) {
+        onNotice?.(err?.message || 'Could not resolve place coordinates.');
+        setSearchingPlaces(false);
+        return;
+      } finally {
+        setSearchingPlaces(false);
+      }
+    }
+
+    await handleAddWaypoint({
+      name: resolved.shortName,
+      lat: resolved.lat,
+      lng: resolved.lng,
+      stopType: nextStopType,
+    });
+    setPlaceResults([]);
+    setPlaceQuery('');
+  };
+
   const handlePlaceSearchSubmit = async (e) => {
     e.preventDefault();
     const q = placeQuery.trim();
@@ -180,7 +278,7 @@ function AdminRouteMapEditor({
     setSearchingPlaces(true);
     try {
       const bias = waypoints.length > 0 ? waypoints[waypoints.length - 1] : null;
-      const results = await searchPlacesAutocomplete(q, bias);
+      const results = await runPlaceLookup(q, bias);
       setPlaceResults(results);
       if (results.length === 0) {
         onNotice?.(
@@ -200,12 +298,16 @@ function AdminRouteMapEditor({
     const copy = [...waypoints];
     const [moved] = copy.splice(idx, 1);
     copy.splice(targetIdx, 0, moved);
+    dirtyRef.current = true;
+    setAutoSyncLabel('Saving live...');
     setWaypoints(copy);
     await rebuildRoadPath(copy);
   };
 
   const handleRemoveWaypoint = async (idx) => {
     const next = waypoints.filter((_, i) => i !== idx);
+    dirtyRef.current = true;
+    setAutoSyncLabel('Saving live...');
     setWaypoints(next);
     await rebuildRoadPath(next);
   };
@@ -214,6 +316,8 @@ function AdminRouteMapEditor({
     const next = waypoints.map((wp, i) =>
       i === idx ? { ...wp, lat: Number(coords.lat), lng: Number(coords.lng) } : wp
     );
+    dirtyRef.current = true;
+    setAutoSyncLabel('Saving live...');
     setWaypoints(next);
     if (next.length >= 2) {
       await rebuildRoadPath(next);
@@ -221,6 +325,8 @@ function AdminRouteMapEditor({
   };
 
   const updateWaypointField = (idx, field, value) => {
+    dirtyRef.current = true;
+    setAutoSyncLabel('Saving live...');
     setWaypoints((prev) =>
       prev.map((wp, i) => (i === idx ? { ...wp, [field]: value } : wp))
     );
@@ -301,7 +407,11 @@ function AdminRouteMapEditor({
               type="text"
               placeholder="Route Title (e.g., Bengaluru → Tirumala Padayatra)"
               value={routeName}
-              onChange={(e) => setRouteName(e.target.value)}
+              onChange={(e) => {
+                dirtyRef.current = true;
+                setAutoSyncLabel('Saving live...');
+                setRouteName(e.target.value);
+              }}
             />
           </label>
 
@@ -309,7 +419,11 @@ function AdminRouteMapEditor({
             <input
               type="checkbox"
               checked={routeEnabled}
-              onChange={(e) => setRouteEnabled(e.target.checked)}
+              onChange={(e) => {
+                dirtyRef.current = true;
+                setAutoSyncLabel('Saving live...');
+                setRouteEnabled(e.target.checked);
+              }}
             />
             <span>Show Route Live on Website</span>
           </label>
@@ -326,11 +440,13 @@ function AdminRouteMapEditor({
 
         <div className="excel-toolbar-subrow">
           <span className="excel-row-count">
-            Choose a pin type below, then type 2+ letters (like Rapido/Maps), paste a Google Maps
-            link, or click on the map!
+            {googleActive
+              ? 'Official Google Maps & Google Places active — type any temple, hall, or landmark.'
+              : 'Fallback map active (to enable official Google Maps + Places search, add VITE_GOOGLE_MAPS_API_KEY in Vercel).'}
           </span>
           <span className="excel-row-count">
-            Stops: <strong>{waypoints.length}</strong> • Distance:{' '}
+            <span className="route-sync-pill">{autoSyncLabel}</span> • Stops:{' '}
+            <strong>{waypoints.length}</strong> • Distance:{' '}
             <strong>{routeDistanceKm || 0} km</strong> • Walking Live:{' '}
             <strong>{liveTrackers.length}</strong>
           </span>
@@ -394,16 +510,7 @@ function AdminRouteMapEditor({
                       key={place.placeId}
                       type="button"
                       className="route-search-result-btn"
-                      onClick={() => {
-                        handleAddWaypoint({
-                          name: place.shortName,
-                          lat: place.lat,
-                          lng: place.lng,
-                          stopType: nextStopType,
-                        });
-                        setPlaceResults([]);
-                        setPlaceQuery('');
-                      }}
+                      onClick={() => handleSelectSearchPlace(place)}
                     >
                       <Plus size={14} />
                       <span>{place.label}</span>
@@ -422,7 +529,7 @@ function AdminRouteMapEditor({
             </div>
 
             <div className="route-map-frame">
-              <LeafletRouteMap
+              <RouteMapView
                 waypoints={waypoints}
                 routePath={routePath}
                 trackers={liveTrackers}

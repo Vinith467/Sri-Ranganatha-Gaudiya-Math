@@ -31,7 +31,7 @@ import {
   subscribeEventLiveTrackers,
   upsertLiveTracker,
 } from '../services/eventService';
-import { LeafletRouteMap } from './LeafletRouteMap';
+import { RouteMapView } from './RouteMapView';
 
 export function EventLiveRoutePage({ event, onBack }) {
   const { lang, toggleLang } = useLanguage();
@@ -152,12 +152,14 @@ export function EventLiveRoutePage({ event, onBack }) {
 
         lastPushRef.current = { time: now, lat, lng };
 
+        const { routePath: curPath, waypoints: curWps } = latestRouteRef.current;
+
         if (firstFix) {
-          setFocusTarget({ lat, lng, ts: now });
+          if (curWps.length < 2 && curPath.length < 2) {
+            setFocusTarget({ lat, lng, ts: now });
+          }
           firstFix = false;
         }
-
-        const { routePath: curPath, waypoints: curWps } = latestRouteRef.current;
         const progress = computeRouteProgress(lat, lng, curPath, curWps);
         const speedKmh =
           Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0
@@ -397,7 +399,7 @@ export function EventLiveRoutePage({ event, onBack }) {
                     <p>{t.noRouteConfigured}</p>
                   </div>
                 )}
-                <LeafletRouteMap
+                <RouteMapView
                   waypoints={waypoints}
                   routePath={routePath}
                   trackers={trackers}
