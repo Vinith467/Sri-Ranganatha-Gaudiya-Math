@@ -24,6 +24,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  Navigation,
   Pencil,
   Search,
   ShieldCheck,
@@ -50,6 +51,7 @@ import {
 import { AdminApplicationDetailModal } from './AdminApplicationDetailModal';
 import { AdminEventSponsorsPanel } from './AdminEventSponsorsPanel';
 import { AdminFestivalsPanel } from './AdminFestivalsPanel';
+import { AdminRouteMapPanel } from './AdminRouteMapPanel';
 import { EventRegistrationPage } from './EventRegistrationPage';
 import { TilakEmblem } from './SacredMotifs';
 
@@ -83,7 +85,7 @@ const EMPTY_EVENT_FORM = {
   registrationOpen: true,
 };
 
-const VALID_ADMIN_TABS = ['applications', 'sponsors', 'events', 'festivals'];
+const VALID_ADMIN_TABS = ['applications', 'sponsors', 'route', 'events', 'festivals'];
 const ADMIN_EVENT_SESSION_KEY = 'srgm_admin_selected_event';
 
 function getTabFromHash() {
@@ -545,6 +547,16 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
     });
   };
 
+  const handleRouteSaved = (eventId, routeFields) => {
+    setEvents((prev) => {
+      const next = prev.map((evt) =>
+        evt.id === eventId ? { ...evt, ...routeFields } : evt
+      );
+      onEventsChanged?.(next);
+      return next;
+    });
+  };
+
   const handleExportCsv = () => {
     const headers = [
       'Application No',
@@ -860,6 +872,13 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
               </button>
               <button
                 type="button"
+                className={`admin-tab-btn ${activeTab === 'route' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('route')}
+              >
+                <Navigation size={16} /> Route &amp; Live Map
+              </button>
+              <button
+                type="button"
                 className={`admin-tab-btn ${activeTab === 'events' ? 'is-active' : ''}`}
                 onClick={() => setActiveTab('events')}
               >
@@ -1156,6 +1175,16 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
               />
             )}
 
+            {activeTab === 'route' && (
+              <AdminRouteMapPanel
+                events={events}
+                selectedEventId={selectedEventId}
+                onSelectEvent={setSelectedEventId}
+                onRouteSaved={handleRouteSaved}
+                onNotice={setAdminNotice}
+              />
+            )}
+
             {activeTab === 'festivals' && (
               <AdminFestivalsPanel
                 festivals={festivals}
@@ -1390,6 +1419,16 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                               }}
                             >
                               Sponsors
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => {
+                                setSelectedEventId(evt.id);
+                                setActiveTab('route');
+                              }}
+                            >
+                              Route Map
                             </button>
                             <button
                               type="button"

@@ -4,9 +4,11 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
@@ -247,4 +249,119 @@ export async function deleteEventSponsor(eventId, sponsorId) {
   }
   await deleteDoc(doc(db, 'events', eventId, 'sponsors', sponsorId));
   return syncPublicTopSponsors(eventId);
+}
+
+/**
+ * Save Admin-configured Padayatra route (waypoints + road-snapped polyline) onto the event document.
+ */
+export async function saveEventRoute(
+  eventId,
+  { routeEnabled = true, routeName = '', routeWaypoints = [], routePath = [], routeDistanceKm = 0 }
+) {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('Firebase is not configured.');
+  }
+  const cleanWaypoints = (routeWaypoints || []).map((w, idx) => ({
+    id: w.id || `wp_${idx + 1}`,
+    name: String(w.name || `Stop ${idx + 1}`).trim(),
+    lat: Number(w.lat),
+    lng: Number(w.lng),
+  }));
+  const cleanPath = (routePath || []).map((p) => ({
+    lat: Number(p.lat),
+    lng: Number(p.lng),
+  }));
+  const payload = {
+    routeEnabled: Boolean(routeEnabled),
+    routeName: String(routeName || '').trim(),
+    routeWaypoints: cleanWaypoints,
+    routePath: cleanPath,
+    routeDistanceKm: Number(routeDistanceKm) || 0,
+    routeUpdatedAt: serverTimestamp(),
+  };
+  await updateDoc(doc(db, 'events', eventId), payload);
+  return payload;
+}
+
+export function subscribeEventDoc(eventId, onUpdate, onError) {
+  if (!isFirebaseConfigured || !db || !eventId) return () => {};
+  return onSnapshot(
+    doc(db, 'events', eventId),
+    (snap) => {
+      if (snap.exists()) {
+        onUpdate?.(normalizeEventMuttFields({ id: snap.id, ...snap.data() }));
+      }
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function upsertLiveTracker(eventId, trackerId, trackerData) {
+  if (!isFirebaseConfigured || !db || !eventId || !trackerId) {
+    throw new Error('Firebase is not configured.');
+  }
+  await setDoc(
+    doc(db, 'events', eventId, 'live_trackers', trackerId),
+    {
+      trackerId,
+      name: String(trackerData.name || 'Padayatri').trim(),
+      lat: Number(trackerData.lat),
+      lng: Number(trackerData.lng),
+      accuracy: Number.isFinite(Number(trackerData.accuracy))
+        ? Math.round(Number(trackerData.accuracy))
+        : null,
+      speedKmh: Number.isFinite(Number(trackerData.speedKmh))
+        ? Math.round(Number(trackerData.speedKmh) * 10) / 10
+        : 0,
+      progressPct: Number(trackerData.progressPct) || 0,
+      coveredKm: Number(trackerData.coveredKm) || 0,
+      remainingKm: Number(trackerData.remainingKm) || 0,
+      nextStopName: String(trackerData.nextStopName || '').trim(),
+      isActive: true,
+      updatedAtMs: Date.now(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function stopLiveTracker(eventId, trackerId) {
+  if (!isFirebaseConfigured || !db || !eventId || !trackerId) return;
+  await setDoc(
+    doc(db, 'events', eventId, 'live_trackers', trackerId),
+    {
+      isActive: false,
+      updatedAtMs: Date.now(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function deleteLiveTracker(eventId, trackerId) {
+  if (!isFirebaseConfigured || !db || !eventId || !trackerId) return;
+  await deleteDoc(doc(db, 'events', eventId, 'live_trackers', trackerId));
+}
+
+export function subscribeEventLiveTrackers(eventId, onUpdate, onError) {
+  if (!isFirebaseConfigured || !db || !eventId) return () => {};
+  const MAX_AGE_MS = 8 * 60 * 60 * 1000; // Show walkers updated within last 8 hours
+  return onSnapshot(
+    collection(db, 'events', eventId, 'live_trackers'),
+    (snap) => {
+      const cutoff = Date.now() - MAX_AGE_MS;
+      const rows = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter(
+          (t) =>
+            t.isActive !== false &&
+            Number.isFinite(Number(t.lat)) &&
+            Number.isFinite(Number(t.lng)) &&
+            (!t.updatedAtMs || Number(t.updatedAtMs) >= cutoff)
+        )
+        .sort((a, b) => (Number(b.progressPct) || 0) - (Number(a.progressPct) || 0));
+      onUpdate?.(rows);
+    },
+    (err) => onError?.(err)
+  );
 }

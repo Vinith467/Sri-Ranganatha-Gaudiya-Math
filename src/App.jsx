@@ -21,11 +21,18 @@ import { SevaSection } from './components/SevaSection';
 import { GallerySection } from './components/GallerySection';
 import { VisitFooterSection } from './components/VisitFooterSection';
 import { EventRegistrationPage } from './components/EventRegistrationPage';
+import { EventLiveRoutePage } from './components/EventLiveRoutePage';
 import { AdminPortal } from './components/AdminPortal';
 
 function isAdminHash() {
   if (typeof window === 'undefined') return false;
   return /^#admin(\/|$)/i.test(window.location.hash || '');
+}
+
+function getRouteEventIdFromHash() {
+  if (typeof window === 'undefined') return '';
+  const match = (window.location.hash || '').match(/^#route\/([^/?#]+)/i);
+  return match?.[1] ? decodeURIComponent(match[1]) : '';
 }
 
 export function App() {
@@ -40,11 +47,13 @@ export function App() {
   });
 
   const [selectedEvent, setSelectedEvent] = useState(() => loadActiveRegistrationEvent());
+  const [routeEventId, setRouteEventId] = useState(() => getRouteEventIdFromHash());
   const [isAdminOpen, setIsAdminOpen] = useState(() => isAdminHash());
 
   useEffect(() => {
     const handleHashChange = () => {
       setIsAdminOpen(isAdminHash());
+      setRouteEventId(getRouteEventIdFromHash());
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -90,6 +99,28 @@ export function App() {
     }));
   };
 
+  const openEventRoute = (evt) => {
+    if (!evt?.id) return;
+    window.location.hash = `#route/${encodeURIComponent(evt.id)}`;
+    setRouteEventId(evt.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeEventRoute = () => {
+    window.history.replaceState(null, '', '#events');
+    setRouteEventId('');
+    setTimeout(() => {
+      document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+  };
+
+  const activeRouteEvent = routeEventId
+    ? landingData.mathEvents.find((e) => e.id === routeEventId) || {
+        id: routeEventId,
+        title: 'Padayatra Live Route',
+      }
+    : null;
+
   if (isAdminOpen) {
     return (
       <AdminPortal
@@ -102,6 +133,15 @@ export function App() {
         }}
         onEventsChanged={handleEventsChanged}
         onFestivalsChanged={handleFestivalsChanged}
+      />
+    );
+  }
+
+  if (activeRouteEvent) {
+    return (
+      <EventLiveRoutePage
+        event={activeRouteEvent}
+        onBack={closeEventRoute}
       />
     );
   }
@@ -133,6 +173,7 @@ export function App() {
         <EventsSection
           events={landingData.mathEvents}
           onSelectEvent={openEventRegistration}
+          onOpenRoute={openEventRoute}
         />
         <FestivalsSection events={landingData.festivals} />
         <SevaSection sevaOptions={landingData.sevaOptions} />

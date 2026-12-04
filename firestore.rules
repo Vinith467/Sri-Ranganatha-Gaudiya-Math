@@ -30,6 +30,10 @@ service cloud.firestore {
       match /sponsors/{sponsorId} {
         allow read, write: if isAdmin();
       }
+
+      match /live_trackers/{trackerId} {
+        allow read, write: if true;
+      }
     }
     match /seva_options/{docId} {
       allow read: if true;

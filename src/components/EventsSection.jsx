@@ -8,6 +8,7 @@ import {
   Gift,
   MapPin,
   Medal,
+  Navigation,
   Sparkles,
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
@@ -142,7 +143,7 @@ function EventSponsorsShowcase({ topSponsors = [], t }) {
   );
 }
 
-export function EventsSection({ events = [], onSelectEvent }) {
+export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
   const { lang } = useLanguage();
   const t = UI_TRANSLATIONS[lang].eventsSection;
   const isSingle = events.length === 1;
@@ -243,18 +244,33 @@ export function EventsSection({ events = [], onSelectEvent }) {
 
                     <p className="math-event-desc">{description}</p>
 
-                    <button
-                      type="button"
-                      disabled={!isOpen}
-                      className={`btn btn-sm ${isOpen ? 'btn-primary' : 'btn-outline'} event-action-btn`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isOpen) onSelectEvent?.(evt);
-                      }}
-                    >
-                      {isOpen ? t.registerBtn : t.closedBtn}
-                      {isOpen && <ArrowRight size={15} />}
-                    </button>
+                    <div className="event-card-actions">
+                      <button
+                        type="button"
+                        disabled={!isOpen}
+                        className={`btn btn-sm ${isOpen ? 'btn-primary' : 'btn-outline'} event-action-btn`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isOpen) onSelectEvent?.(evt);
+                        }}
+                      >
+                        {isOpen ? t.registerBtn : t.closedBtn}
+                        {isOpen && <ArrowRight size={15} />}
+                      </button>
+
+                      {evt.routeEnabled !== false && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm event-route-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenRoute?.(evt);
+                          }}
+                        >
+                          <Navigation size={14} /> {t.routeProgressBtn}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
