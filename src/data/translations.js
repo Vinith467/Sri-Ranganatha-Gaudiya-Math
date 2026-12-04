@@ -120,7 +120,11 @@ export const UI_TRANSLATIONS = {
       noActiveWalkers:
         'No one is sharing live GPS right now. Enter your name above and tap Allow Location to appear on the map!',
       youTag: 'You',
-      routeStopsTitle: 'Route Checkpoints',
+      routeStopsTitle: 'Route Checkpoints, Food & Night Stay',
+      foodPointLabel: 'Food / Prasadam',
+      nightStayLabel: 'Night Stay',
+      checkpointLabel: 'Checkpoint',
+      legendWalker: 'Live Padayatri',
       noRouteConfigured:
         'Route checkpoints have not been published by Admin yet. Live GPS sharing still works!',
       nameRequired: 'Please type your name before starting live location tracking.',
@@ -254,7 +258,11 @@ export const UI_TRANSLATIONS = {
       noActiveWalkers:
         'ಸದ್ಯ ಯಾರೂ ನೇರ ಸ್ಥಳ ಹಂಚಿಕೊಳ್ಳುತ್ತಿಲ್ಲ. ಮೇಲೆ ನಿಮ್ಮ ಹೆಸರು ನಮೂದಿಸಿ ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ!',
       youTag: 'ನೀವು',
-      routeStopsTitle: 'ಪ್ರಮುಖ ನಿಲ್ದಾಣಗಳು',
+      routeStopsTitle: 'ನಿಲ್ದಾಣಗಳು, ಪ್ರಸಾದ ಮತ್ತು ವಸತಿ',
+      foodPointLabel: 'ಪ್ರಸಾದ / ಊಟ',
+      nightStayLabel: 'ರಾತ್ರಿ ವಸತಿ',
+      checkpointLabel: 'ನಿಲ್ದಾಣ',
+      legendWalker: 'ನೇರ ಪಾದಯಾತ್ರಿ',
       noRouteConfigured:
         'ಆಡಳಿತ ಮಂಡಳಿಯು ಇನ್ನೂ ನಿಲ್ದಾಣಗಳನ್ನು ಸೇರಿಸಿಲ್ಲ. ಆದರೂ ನೇರ GPS ಟ್ರ್ಯಾಕಿಂಗ್ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ!',
       nameRequired: 'ದಯವಿಟ್ಟು ಮೊದಲು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.',

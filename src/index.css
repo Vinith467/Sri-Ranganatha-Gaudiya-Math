@@ -4233,6 +4233,9 @@ img {
 }
 
 .route-stop-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 2px 7px;
   border-radius: 999px;
   font-family: var(--font-sans);
@@ -4243,6 +4246,7 @@ img {
   background: #c88a2e;
   border: 2px solid #fff;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
 }
 
 .route-stop-wrap.is-start .route-stop-pin {
@@ -4251,6 +4255,14 @@ img {
 
 .route-stop-wrap.is-end .route-stop-pin {
   background: #7b1e23;
+}
+
+.route-stop-wrap.is-food .route-stop-pin {
+  background: #d97706;
+}
+
+.route-stop-wrap.is-stay .route-stop-pin {
+  background: #3730a3;
 }
 
 .route-stop-caption {
@@ -4898,4 +4910,219 @@ img {
   .leaflet-route-canvas {
     height: 370px !important;
   }
+}
+
+/* Stop Type Selector, Waypoint Notes, Food & Night Stay Legend */
+.stop-type-selector-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.65rem;
+  background: #fdf9f1;
+  border: 1px solid var(--border-warm);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+}
+
+.stop-type-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--maroon-deep);
+}
+
+.stop-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.stop-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-warm);
+  background: #fff;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.stop-type-pill.is-active {
+  color: #fff;
+  border-color: transparent;
+}
+
+.stop-type-pill.type-start.is-active {
+  background: #1f6b3a;
+}
+
+.stop-type-pill.type-checkpoint.is-active {
+  background: #c88a2e;
+}
+
+.stop-type-pill.type-food.is-active {
+  background: #d97706;
+}
+
+.stop-type-pill.type-stay.is-active {
+  background: #3730a3;
+}
+
+.stop-type-pill.type-end.is-active {
+  background: #7b1e23;
+}
+
+.route-wp-item.is-detailed {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.route-wp-top-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.route-wp-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-left: 28px;
+}
+
+.route-wp-type-select {
+  border-radius: 7px;
+  border: 1px solid #d5c5af;
+  padding: 0.24rem 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #fff;
+}
+
+.route-wp-type-select.is-food {
+  border-color: #f59e0b;
+  color: #b45309;
+  background: #fffbeb;
+}
+
+.route-wp-type-select.is-stay {
+  border-color: #818cf8;
+  color: #3730a3;
+  background: #eef2ff;
+}
+
+.route-wp-note-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #e5d8c5;
+  border-radius: 7px;
+  padding: 0.24rem 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+.route-wp-badge.is-food {
+  background: #d97706;
+}
+
+.route-wp-badge.is-stay {
+  background: #3730a3;
+}
+
+.route-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  background: #fff;
+  border: 1px solid var(--border-warm);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.legend-chip.is-start {
+  background: #ebf7ef;
+  color: #166534;
+}
+
+.legend-chip.is-checkpoint {
+  background: #fdf3dc;
+  color: #8b5a00;
+}
+
+.legend-chip.is-food {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+
+.legend-chip.is-stay {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid rgba(55, 48, 163, 0.28);
+}
+
+.legend-chip.is-end {
+  background: #f9ecec;
+  color: #7b1e23;
+}
+
+.legend-chip.is-walker {
+  background: #f7ead1;
+  color: var(--maroon-deep);
+}
+
+.live-stop-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.live-stop-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.live-stop-text small {
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+}
+
+.stop-mini-tag {
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+}
+
+.stop-mini-tag.is-food {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.stop-mini-tag.is-stay {
+  background: #e0e7ff;
+  color: #3730a3;
 }

@@ -100,25 +100,168 @@ export async function fetchRoadRouteGeometry(waypoints = []) {
   };
 }
 
-export async function searchPlacesNominatim(queryText) {
+export const STOP_TYPE_META = {
+  start: { label: 'Start', short: 'START' },
+  checkpoint: { label: 'Checkpoint', short: 'STOP' },
+  food: { label: 'Food Point', short: 'FOOD' },
+  stay: { label: 'Night Stay', short: 'STAY' },
+  end: { label: 'Destination', short: 'GOAL' },
+};
+
+export function inferWaypointType(wp, index, total) {
+  if (wp?.stopType && STOP_TYPE_META[wp.stopType]) return wp.stopType;
+  if (index === 0) return 'start';
+  if (total > 1 && index === total - 1) return 'end';
+  return 'checkpoint';
+}
+
+export function parseCoordsOrMapsUrl(input) {
+  const text = String(input || '').trim();
+  if (!text) return null;
+
+  // Match "@lat,lng" in Google Maps URLs
+  const atMatch = text.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    const lat = Number(atMatch[1]);
+    const lng = Number(atMatch[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return {
+        placeId: `coords_${lat}_${lng}`,
+        shortName: 'Map Location',
+        label: `Google Maps Coordinates (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        lat,
+        lng,
+      };
+    }
+  }
+
+  // Match "!3dLAT!4dLNG" in Google Maps place URLs
+  const bangMatch = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (bangMatch) {
+    const lat = Number(bangMatch[1]);
+    const lng = Number(bangMatch[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return {
+        placeId: `coords_${lat}_${lng}`,
+        shortName: 'Map Location',
+        label: `Google Maps Place (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        lat,
+        lng,
+      };
+    }
+  }
+
+  // Match plain "lat, lng" or "?q=lat,lng"
+  const pairMatch = text.match(/(?:^|[?&]q=)\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  if (pairMatch) {
+    const lat = Number(pairMatch[1]);
+    const lng = Number(pairMatch[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return {
+        placeId: `coords_${lat}_${lng}`,
+        shortName: 'Pinned Location',
+        label: `Coordinates (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        lat,
+        lng,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Fast Rapido/Google-Maps style autocomplete using Photon (prefix matching biased around Karnataka/AP)
+ * with Nominatim + Google Maps URL/coordinate parsing fallback.
+ */
+export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
   const q = String(queryText || '').trim();
   if (q.length < 2) return [];
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=in&q=${encodeURIComponent(
-    q
-  )}`;
-  const res = await fetch(url, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!res.ok) return [];
-  const list = await res.json();
-  if (!Array.isArray(list)) return [];
-  return list.map((item) => ({
-    placeId: String(item.place_id),
-    label: item.display_name,
-    shortName: String(item.display_name || '').split(',')[0].trim(),
-    lat: Number(item.lat),
-    lng: Number(item.lon),
-  }));
+
+  const parsedCoord = parseCoordsOrMapsUrl(q);
+  if (parsedCoord) return [parsedCoord];
+
+  const biasLat = Number.isFinite(Number(biasCoords?.lat)) ? Number(biasCoords.lat) : 13.25;
+  const biasLng = Number.isFinite(Number(biasCoords?.lng)) ? Number(biasCoords.lng) : 78.35;
+
+  const results = [];
+  const seenKeys = new Set();
+
+  const pushUnique = (item) => {
+    const key = `${item.shortName.toLowerCase()}_${item.lat.toFixed(3)}_${item.lng.toFixed(3)}`;
+    if (!seenKeys.has(key) && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+      seenKeys.add(key);
+      results.push(item);
+    }
+  };
+
+  // 1. Photon API — built for rapid partial/prefix autocomplete on 2+ characters
+  try {
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+      q
+    )}&lat=${biasLat}&lon=${biasLng}&limit=8&lang=en`;
+    const res = await fetch(photonUrl, { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const json = await res.json();
+      const features = Array.isArray(json?.features) ? json.features : [];
+      for (const f of features) {
+        const coords = f?.geometry?.coordinates;
+        const p = f?.properties || {};
+        if (!Array.isArray(coords) || coords.length < 2) continue;
+        // Filter loosely to India region (lat 6..38, lng 68..98) unless few results
+        const lng = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (lat < 6 || lat > 38 || lng < 68 || lng > 98) continue;
+
+        const shortName =
+          p.name || p.street || p.suburb || p.locality || p.city || p.district || q;
+        const labelParts = [
+          p.name,
+          p.street && p.street !== p.name ? p.street : '',
+          p.suburb || p.locality,
+          p.city || p.town || p.village || p.district,
+          p.state,
+        ].filter(Boolean);
+        pushUnique({
+          placeId: `ph_${p.osm_id || results.length}_${lat.toFixed(4)}`,
+          shortName: String(shortName).trim(),
+          label: labelParts.join(', ') || shortName,
+          lat,
+          lng,
+        });
+      }
+    }
+  } catch {
+    // Fallback to Nominatim below
+  }
+
+  // 2. Supplement/fallback via Nominatim if fewer than 3 matches
+  if (results.length < 3) {
+    try {
+      const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=in&q=${encodeURIComponent(
+        q
+      )}`;
+      const res = await fetch(nomUrl, { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            pushUnique({
+              placeId: `nm_${item.place_id}`,
+              shortName: String(item.display_name || '').split(',')[0].trim(),
+              label: item.display_name,
+              lat: Number(item.lat),
+              lng: Number(item.lon),
+            });
+          }
+        }
+      }
+    } catch {
+      // Ignore network fallback failure
+    }
+  }
+
+  return results.slice(0, 8);
 }
 
 /**

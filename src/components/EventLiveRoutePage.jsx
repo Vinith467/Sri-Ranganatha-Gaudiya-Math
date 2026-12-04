@@ -2,15 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Flag,
   Footprints,
   Languages,
   LocateFixed,
   MapPin,
+  Moon,
   Navigation,
   Radio,
   Route,
   Square,
   Users,
+  Utensils,
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { UI_TRANSLATIONS } from '../data/translations';
@@ -19,6 +22,7 @@ import {
   formatTrackerAgo,
   getStoredTrackerIdentity,
   haversineDistanceKm,
+  inferWaypointType,
   saveStoredTrackerName,
 } from '../lib/routeHelpers';
 import {
@@ -386,44 +390,67 @@ export function EventLiveRoutePage({ event, onBack }) {
 
           {/* Main Interactive Map + Live Participants Sidebar */}
           <div className="live-map-layout">
-            <div className="live-map-stage">
-              {!routeReady && trackers.length === 0 && (
-                <div className="live-no-route-overlay">
-                  <p>{t.noRouteConfigured}</p>
-                </div>
-              )}
-              <LeafletRouteMap
-                waypoints={waypoints}
-                routePath={routePath}
-                trackers={trackers}
-                selfTrackerId={identity.trackerId}
-                focusTarget={focusTarget}
-                fitTrigger={fitTrigger}
-                height="500px"
-              />
-              <div className="live-map-floating-btns">
-                {selfTracker && (
+            <div style={{ display: 'grid', gap: '0.65rem' }}>
+              <div className="live-map-stage">
+                {!routeReady && trackers.length === 0 && (
+                  <div className="live-no-route-overlay">
+                    <p>{t.noRouteConfigured}</p>
+                  </div>
+                )}
+                <LeafletRouteMap
+                  waypoints={waypoints}
+                  routePath={routePath}
+                  trackers={trackers}
+                  selfTrackerId={identity.trackerId}
+                  focusTarget={focusTarget}
+                  fitTrigger={fitTrigger}
+                  height="500px"
+                />
+                <div className="live-map-floating-btns">
+                  {selfTracker && (
+                    <button
+                      type="button"
+                      className="map-fit-btn"
+                      onClick={() =>
+                        setFocusTarget({
+                          lat: selfTracker.lat,
+                          lng: selfTracker.lng,
+                          ts: Date.now(),
+                        })
+                      }
+                    >
+                      <Navigation size={14} /> {t.findMeBtn}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="map-fit-btn"
-                    onClick={() =>
-                      setFocusTarget({
-                        lat: selfTracker.lat,
-                        lng: selfTracker.lng,
-                        ts: Date.now(),
-                      })
-                    }
+                    onClick={() => setFitTrigger((n) => n + 1)}
                   >
-                    <Navigation size={14} /> {t.findMeBtn}
+                    <LocateFixed size={14} /> {t.fitRouteBtn}
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="map-fit-btn"
-                  onClick={() => setFitTrigger((n) => n + 1)}
-                >
-                  <LocateFixed size={14} /> {t.fitRouteBtn}
-                </button>
+                </div>
+              </div>
+
+              <div className="route-map-legend" aria-label="Route Legend">
+                <span className="legend-chip is-start">
+                  <Flag size={12} /> {t.startLabel}
+                </span>
+                <span className="legend-chip is-checkpoint">
+                  <MapPin size={12} /> {t.checkpointLabel}
+                </span>
+                <span className="legend-chip is-food">
+                  <Utensils size={12} /> {t.foodPointLabel}
+                </span>
+                <span className="legend-chip is-stay">
+                  <Moon size={12} /> {t.nightStayLabel}
+                </span>
+                <span className="legend-chip is-end">
+                  <Flag size={12} /> {t.goalLabel}
+                </span>
+                <span className="legend-chip is-walker">
+                  <Footprints size={12} /> {t.legendWalker}
+                </span>
               </div>
             </div>
 
@@ -480,29 +507,45 @@ export function EventLiveRoutePage({ event, onBack }) {
                 <div className="live-stops-timeline">
                   <h4>{t.routeStopsTitle}</h4>
                   <ol>
-                    {waypoints.map((wp, idx) => (
-                      <li key={wp.id || idx}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFocusTarget({ lat: wp.lat, lng: wp.lng, ts: Date.now() })
-                          }
-                        >
-                          <span
-                            className={`route-wp-badge ${
-                              idx === 0
-                                ? 'is-start'
-                                : idx === waypoints.length - 1
-                                  ? 'is-end'
-                                  : ''
-                            }`}
+                    {waypoints.map((wp, idx) => {
+                      const stopType = inferWaypointType(wp, idx, waypoints.length);
+                      return (
+                        <li key={wp.id || idx}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFocusTarget({ lat: wp.lat, lng: wp.lng, ts: Date.now() })
+                            }
                           >
-                            {idx === 0 ? 'S' : idx === waypoints.length - 1 ? 'E' : idx + 1}
-                          </span>
-                          <span>{wp.name}</span>
-                        </button>
-                      </li>
-                    ))}
+                            <span className={`route-wp-badge is-${stopType}`}>
+                              {stopType === 'start' ? (
+                                'S'
+                              ) : stopType === 'end' ? (
+                                'G'
+                              ) : stopType === 'food' ? (
+                                <Utensils size={12} />
+                              ) : stopType === 'stay' ? (
+                                <Moon size={12} />
+                              ) : (
+                                idx + 1
+                              )}
+                            </span>
+                            <div className="live-stop-text">
+                              <span className="live-stop-name-row">
+                                <span>{wp.name}</span>
+                                {stopType === 'food' && (
+                                  <em className="stop-mini-tag is-food">{t.foodPointLabel}</em>
+                                )}
+                                {stopType === 'stay' && (
+                                  <em className="stop-mini-tag is-stay">{t.nightStayLabel}</em>
+                                )}
+                              </span>
+                              {wp.note && <small>{wp.note}</small>}
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ol>
                 </div>
               )}

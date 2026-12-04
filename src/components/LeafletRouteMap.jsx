@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { inferWaypointType } from '../lib/routeHelpers';
 
 function escapeHtml(text) {
   return String(text ?? '')
@@ -41,12 +42,33 @@ function createHumanMarkerIcon(tracker, isSelf) {
   });
 }
 
+const FOOD_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
+const STAY_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+const FLAG_SVG =
+  '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>';
+
 function createWaypointIcon(wp, index, total) {
-  const isStart = index === 0;
-  const isEnd = total > 1 && index === total - 1;
-  const badgeText = isStart ? 'START' : isEnd ? 'GOAL' : String(index + 1);
-  const roleClass = isStart ? 'is-start' : isEnd ? 'is-end' : 'is-stop';
+  const stopType = inferWaypointType(wp, index, total);
   const safeTitle = escapeHtml(wp.name || `Stop ${index + 1}`);
+
+  let badgeHtml = String(index + 1);
+  let roleClass = 'is-stop';
+
+  if (stopType === 'start') {
+    badgeHtml = `${FLAG_SVG} <span>START</span>`;
+    roleClass = 'is-start';
+  } else if (stopType === 'end') {
+    badgeHtml = `${FLAG_SVG} <span>GOAL</span>`;
+    roleClass = 'is-end';
+  } else if (stopType === 'food') {
+    badgeHtml = `${FOOD_SVG} <span>FOOD</span>`;
+    roleClass = 'is-food';
+  } else if (stopType === 'stay') {
+    badgeHtml = `${STAY_SVG} <span>STAY</span>`;
+    roleClass = 'is-stay';
+  }
 
   return L.divIcon({
     className: 'padayatra-stop-icon',
@@ -55,7 +77,7 @@ function createWaypointIcon(wp, index, total) {
     popupAnchor: [0, -14],
     html: `
       <div class="route-stop-wrap ${roleClass}" title="${safeTitle}">
-        <span class="route-stop-pin">${badgeText}</span>
+        <span class="route-stop-pin">${badgeHtml}</span>
         <span class="route-stop-caption">${safeTitle}</span>
       </div>
     `,
@@ -180,18 +202,30 @@ export function LeafletRouteMap({
     );
 
     validStops.forEach((wp, idx) => {
+      const stopType = inferWaypointType(wp, idx, validStops.length);
+      const typeLabel =
+        stopType === 'start'
+          ? 'Starting Point'
+          : stopType === 'end'
+            ? 'Final Destination'
+            : stopType === 'food'
+              ? 'Food / Prasadam Point'
+              : stopType === 'stay'
+                ? 'Night Stay Point'
+                : `Checkpoint #${idx + 1}`;
       const marker = L.marker([Number(wp.lat), Number(wp.lng)], {
         icon: createWaypointIcon(wp, idx, validStops.length),
-        zIndexOffset: idx === 0 || idx === validStops.length - 1 ? 300 : 200,
+        zIndexOffset:
+          stopType === 'start' || stopType === 'end'
+            ? 340
+            : stopType === 'food' || stopType === 'stay'
+              ? 280
+              : 200,
       });
       marker.bindPopup(
-        `<strong>${escapeHtml(wp.name || `Stop ${idx + 1}`)}</strong><br/><small>${
-          idx === 0
-            ? 'Starting Point'
-            : idx === validStops.length - 1
-              ? 'Final Destination'
-              : `Checkpoint #${idx + 1}`
-        }</small>`
+        `<strong>${escapeHtml(wp.name || `Stop ${idx + 1}`)}</strong><br/><small>${typeLabel}</small>${
+          wp.note ? `<div style="margin-top:4px;font-size:12px;">${escapeHtml(wp.note)}</div>` : ''
+        }`
       );
       marker.addTo(stopsLayer);
     });

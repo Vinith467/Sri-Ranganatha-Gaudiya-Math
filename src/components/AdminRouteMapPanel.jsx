@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Flag,
   LocateFixed,
   MapPin,
+  Moon,
   Navigation,
   Plus,
   Route,
@@ -11,12 +13,14 @@ import {
   Search,
   Trash2,
   Users,
+  Utensils,
 } from 'lucide-react';
 import {
   computeTotalPathKm,
   fetchRoadRouteGeometry,
   formatTrackerAgo,
-  searchPlacesNominatim,
+  inferWaypointType,
+  searchPlacesAutocomplete,
 } from '../lib/routeHelpers';
 import {
   deleteLiveTracker,
@@ -24,6 +28,14 @@ import {
   subscribeEventLiveTrackers,
 } from '../services/eventService';
 import { LeafletRouteMap } from './LeafletRouteMap';
+
+const STOP_TYPE_OPTIONS = [
+  { value: 'start', label: 'Start', icon: Flag },
+  { value: 'checkpoint', label: 'Checkpoint', icon: MapPin },
+  { value: 'food', label: 'Food Point', icon: Utensils },
+  { value: 'stay', label: 'Night Stay', icon: Moon },
+  { value: 'end', label: 'Destination', icon: Flag },
+];
 
 export function AdminRouteMapPanel(props) {
   return <AdminRouteMapEditor key={props.selectedEventId || 'none'} {...props} />;
@@ -56,6 +68,11 @@ function AdminRouteMapEditor({
   const [routeDistanceKm, setRouteDistanceKm] = useState(
     () => Number(selectedEvent?.routeDistanceKm) || 0
   );
+  const [nextStopType, setNextStopType] = useState(() =>
+    Array.isArray(selectedEvent?.routeWaypoints) && selectedEvent.routeWaypoints.length > 0
+      ? 'checkpoint'
+      : 'start'
+  );
   const [saving, setSaving] = useState(false);
   const [calculatingPath, setCalculatingPath] = useState(false);
 
@@ -83,6 +100,33 @@ function AdminRouteMapEditor({
     return () => unsub();
   }, [selectedEventId, onNotice]);
 
+  // Rapido/Google-Maps style live type-as-you-type autocomplete (debounced 260ms)
+  useEffect(() => {
+    const q = placeQuery.trim();
+    if (q.length < 2) return () => {};
+
+    let active = true;
+    const bias = waypoints.length > 0 ? waypoints[waypoints.length - 1] : null;
+    const timer = setTimeout(async () => {
+      if (active) setSearchingPlaces(true);
+      try {
+        const results = await searchPlacesAutocomplete(q, bias);
+        if (active) setPlaceResults(results);
+      } catch {
+        if (active) setPlaceResults([]);
+      } finally {
+        if (active) setSearchingPlaces(false);
+      }
+    }, 260);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [placeQuery, waypoints]);
+
+  const visiblePlaceResults = placeQuery.trim().length >= 2 ? placeResults : [];
+
   const rebuildRoadPath = async (nextWaypoints) => {
     if (nextWaypoints.length < 2) {
       setRoutePath([]);
@@ -100,33 +144,51 @@ function AdminRouteMapEditor({
     }
   };
 
-  const handleAddWaypoint = async ({ name, lat, lng }) => {
+  const defaultStopNameForType = (type, count) => {
+    if (type === 'start') return 'Start Point';
+    if (type === 'food') return `Food Point ${count}`;
+    if (type === 'stay') return `Night Stay ${count}`;
+    if (type === 'end') return 'Destination';
+    return `Checkpoint ${count}`;
+  };
+
+  const handleAddWaypoint = async ({ name, lat, lng, stopType }) => {
+    const typeToUse = stopType || nextStopType;
     const nextStop = {
       id: `wp_${Date.now().toString(36)}`,
-      name: name || `Checkpoint ${waypoints.length + 1}`,
+      name: name || defaultStopNameForType(typeToUse, waypoints.length + 1),
+      stopType: typeToUse,
+      note: '',
       lat: Number(lat),
       lng: Number(lng),
     };
     const nextWaypoints = [...waypoints, nextStop];
     setWaypoints(nextWaypoints);
     setFocusTarget({ lat: nextStop.lat, lng: nextStop.lng, ts: Date.now() });
+    if (typeToUse === 'start') {
+      setNextStopType('checkpoint');
+    }
     if (nextWaypoints.length >= 2) {
       await rebuildRoadPath(nextWaypoints);
     }
   };
 
-  const handlePlaceSearch = async (e) => {
+  const handlePlaceSearchSubmit = async (e) => {
     e.preventDefault();
-    if (placeQuery.trim().length < 2) return;
+    const q = placeQuery.trim();
+    if (q.length < 2) return;
     setSearchingPlaces(true);
     try {
-      const results = await searchPlacesNominatim(placeQuery);
+      const bias = waypoints.length > 0 ? waypoints[waypoints.length - 1] : null;
+      const results = await searchPlacesAutocomplete(q, bias);
       setPlaceResults(results);
       if (results.length === 0) {
-        onNotice?.('No matching places found. Try clicking directly on the map to add a stop.');
+        onNotice?.(
+          'No exact match found. Try a shorter area name (e.g. "Peenya", "Hesaraghatta"), paste a Google Maps link, or click directly on the map!'
+        );
       }
     } catch {
-      onNotice?.('Place search unavailable right now. Click directly on the map to place stops.');
+      onNotice?.('Place search unavailable right now. Click directly on the map to add a stop.');
     } finally {
       setSearchingPlaces(false);
     }
@@ -148,16 +210,16 @@ function AdminRouteMapEditor({
     await rebuildRoadPath(next);
   };
 
-  const handleRenameWaypoint = (idx, nextName) => {
+  const updateWaypointField = (idx, field, value) => {
     setWaypoints((prev) =>
-      prev.map((wp, i) => (i === idx ? { ...wp, name: nextName } : wp))
+      prev.map((wp, i) => (i === idx ? { ...wp, [field]: value } : wp))
     );
   };
 
   const handleSaveRoute = async () => {
     if (!selectedEventId) return;
     if (waypoints.length < 2) {
-      onNotice?.('Please add at least 2 checkpoints (Start and Destination) on the map.');
+      onNotice?.('Please add at least 2 points (Start and Destination/Checkpoint) on the map.');
       return;
     }
 
@@ -182,7 +244,9 @@ function AdminRouteMapEditor({
       });
 
       onRouteSaved?.(selectedEventId, saved);
-      onNotice?.('Event route map saved! Public visitors can now see live Padayatra progress.');
+      onNotice?.(
+        'Event route saved with Start, Checkpoints, Food & Night Stay pins! Public map is live.'
+      );
     } catch (err) {
       onNotice?.(err?.message || 'Could not save event route.');
     } finally {
@@ -252,8 +316,8 @@ function AdminRouteMapEditor({
 
         <div className="excel-toolbar-subrow">
           <span className="excel-row-count">
-            Click anywhere on the map or search places below to add route stops in order (Start →
-            Stops → Goal).
+            Choose a pin type below, then type 2+ letters (like Rapido/Maps), paste a Google Maps
+            link, or click on the map!
           </span>
           <span className="excel-row-count">
             Stops: <strong>{waypoints.length}</strong> • Distance:{' '}
@@ -269,15 +333,37 @@ function AdminRouteMapEditor({
         </div>
       ) : (
         <div className="admin-route-split">
-          {/* Left Side: Interactive Map + Place Search */}
+          {/* Left Side: Pin Type Picker + Instant Place Autocomplete + Interactive Map */}
           <div className="admin-route-map-col">
+            <div className="stop-type-selector-bar">
+              <span className="stop-type-label">Pin Type to Add:</span>
+              <div className="stop-type-pills">
+                {STOP_TYPE_OPTIONS.map((opt) => {
+                  const IconComp = opt.icon;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`stop-type-pill type-${opt.value} ${
+                        nextStopType === opt.value ? 'is-active' : ''
+                      }`}
+                      onClick={() => setNextStopType(opt.value)}
+                    >
+                      <IconComp size={13} />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="route-search-box">
-              <form className="toolbar-search-form" onSubmit={handlePlaceSearch}>
+              <form className="toolbar-search-form" onSubmit={handlePlaceSearchSubmit}>
                 <div className="toolbar-search">
                   <Search size={15} />
                   <input
                     type="text"
-                    placeholder="Search place to add stop (e.g., Hesaraghatta, Tirupati, Tirumala)..."
+                    placeholder="Type 2+ letters (Peenya, Hesaraghatta, Tirupati...) or paste Google Maps link..."
                     value={placeQuery}
                     onChange={(e) => setPlaceQuery(e.target.value)}
                   />
@@ -291,9 +377,9 @@ function AdminRouteMapEditor({
                 </button>
               </form>
 
-              {placeResults.length > 0 && (
+              {visiblePlaceResults.length > 0 && (
                 <div className="route-search-results">
-                  {placeResults.map((place) => (
+                  {visiblePlaceResults.map((place) => (
                     <button
                       key={place.placeId}
                       type="button"
@@ -303,6 +389,7 @@ function AdminRouteMapEditor({
                           name: place.shortName,
                           lat: place.lat,
                           lng: place.lng,
+                          stopType: nextStopType,
                         });
                         setPlaceResults([]);
                         setPlaceQuery('');
@@ -324,17 +411,15 @@ function AdminRouteMapEditor({
                 editable
                 onMapClick={(coords) =>
                   handleAddWaypoint({
-                    name:
-                      waypoints.length === 0
-                        ? 'Start Point'
-                        : `Checkpoint ${waypoints.length + 1}`,
+                    name: defaultStopNameForType(nextStopType, waypoints.length + 1),
                     lat: coords.lat,
                     lng: coords.lng,
+                    stopType: nextStopType,
                   })
                 }
                 focusTarget={focusTarget}
                 fitTrigger={fitTrigger}
-                height="460px"
+                height="470px"
               />
               <button
                 type="button"
@@ -347,7 +432,7 @@ function AdminRouteMapEditor({
             </div>
           </div>
 
-          {/* Right Side: Waypoints Order + Live Walkers Monitor */}
+          {/* Right Side: Waypoints Order & Type Editor + Live Walkers */}
           <div className="admin-route-side-col">
             <div className="route-side-card">
               <div className="section-row-between">
@@ -369,67 +454,102 @@ function AdminRouteMapEditor({
 
               {waypoints.length === 0 ? (
                 <p className="muted-hint">
-                  No checkpoints added yet. Click on the map or use Find Place to drop Start and
-                  Destination stops.
+                  No stops added yet. Pick Start, Checkpoint, Food Point, or Night Stay and search
+                  or click on the map.
                 </p>
               ) : (
                 <ol className="route-waypoints-editor">
-                  {waypoints.map((wp, idx) => (
-                    <li key={wp.id || idx} className="route-wp-item">
-                      <span
-                        className={`route-wp-badge ${
-                          idx === 0
-                            ? 'is-start'
-                            : idx === waypoints.length - 1
-                              ? 'is-end'
-                              : ''
-                        }`}
-                      >
-                        {idx === 0 ? 'S' : idx === waypoints.length - 1 ? 'E' : idx + 1}
-                      </span>
-                      <input
-                        type="text"
-                        className="route-wp-name-input"
-                        value={wp.name}
-                        onChange={(e) => handleRenameWaypoint(idx, e.target.value)}
-                      />
-                      <div className="route-wp-btns">
-                        <button
-                          type="button"
-                          title="Focus on map"
-                          onClick={() =>
-                            setFocusTarget({ lat: wp.lat, lng: wp.lng, ts: Date.now() })
-                          }
-                        >
-                          <MapPin size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          title="Move earlier"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveWaypoint(idx, -1)}
-                        >
-                          <ArrowUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          title="Move later"
-                          disabled={idx === waypoints.length - 1}
-                          onClick={() => handleMoveWaypoint(idx, 1)}
-                        >
-                          <ArrowDown size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          title="Remove stop"
-                          className="is-danger"
-                          onClick={() => handleRemoveWaypoint(idx)}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                  {waypoints.map((wp, idx) => {
+                    const resolvedType = inferWaypointType(wp, idx, waypoints.length);
+                    return (
+                      <li key={wp.id || idx} className="route-wp-item is-detailed">
+                        <div className="route-wp-top-row">
+                          <span className={`route-wp-badge is-${resolvedType}`}>
+                            {resolvedType === 'start'
+                              ? 'S'
+                              : resolvedType === 'end'
+                                ? 'G'
+                                : resolvedType === 'food'
+                                  ? 'F'
+                                  : resolvedType === 'stay'
+                                    ? 'N'
+                                    : idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            className="route-wp-name-input"
+                            value={wp.name}
+                            onChange={(e) => updateWaypointField(idx, 'name', e.target.value)}
+                            placeholder="Stop name"
+                          />
+                          <div className="route-wp-btns">
+                            <button
+                              type="button"
+                              title="Focus on map"
+                              onClick={() =>
+                                setFocusTarget({ lat: wp.lat, lng: wp.lng, ts: Date.now() })
+                              }
+                            >
+                              <MapPin size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Move earlier"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveWaypoint(idx, -1)}
+                            >
+                              <ArrowUp size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Move later"
+                              disabled={idx === waypoints.length - 1}
+                              onClick={() => handleMoveWaypoint(idx, 1)}
+                            >
+                              <ArrowDown size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Remove stop"
+                              className="is-danger"
+                              onClick={() => handleRemoveWaypoint(idx)}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="route-wp-sub-row">
+                          <select
+                            className={`route-wp-type-select is-${resolvedType}`}
+                            value={resolvedType}
+                            onChange={(e) =>
+                              updateWaypointField(idx, 'stopType', e.target.value)
+                            }
+                          >
+                            {STOP_TYPE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            className="route-wp-note-input"
+                            value={wp.note || ''}
+                            onChange={(e) => updateWaypointField(idx, 'note', e.target.value)}
+                            placeholder={
+                              resolvedType === 'food'
+                                ? 'Timing / Prasadam note...'
+                                : resolvedType === 'stay'
+                                  ? 'Hall / Night stay note...'
+                                  : 'Optional timing or note...'
+                            }
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </div>

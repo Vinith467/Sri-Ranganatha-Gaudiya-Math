@@ -264,6 +264,8 @@ export async function saveEventRoute(
   const cleanWaypoints = (routeWaypoints || []).map((w, idx) => ({
     id: w.id || `wp_${idx + 1}`,
     name: String(w.name || `Stop ${idx + 1}`).trim(),
+    stopType: w.stopType || (idx === 0 ? 'start' : 'checkpoint'),
+    note: String(w.note || '').trim(),
     lat: Number(w.lat),
     lng: Number(w.lng),
   }));
