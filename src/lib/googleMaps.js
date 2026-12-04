@@ -66,14 +66,94 @@ export function loadGoogleMapsApi() {
   return loaderPromise;
 }
 
+function decodeEncodedPolyline(encoded) {
+  const points = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < encoded.length) {
+    let b;
+    let shift = 0;
+    let result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dLat = result & 1 ? ~(result >> 1) : result >> 1;
+    lat += dLat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dLng = result & 1 ? ~(result >> 1) : result >> 1;
+    lng += dLng;
+
+    points.push({
+      lat: Number((lat * 1e-5).toFixed(5)),
+      lng: Number((lng * 1e-5).toFixed(5)),
+    });
+  }
+  return points;
+}
+
 /**
- * Queries official Google Places Autocomplete (restricted to India for fast local temple/landmark hits).
+ * Queries Places API (New) AutocompleteSuggestion first, falling back to legacy AutocompleteService.
  */
 export async function searchGooglePlaces(query, biasCenter = null) {
   const q = String(query || '').trim();
   if (q.length < 2) return [];
 
   const google = await loadGoogleMapsApi();
+  const hasBias =
+    biasCenter &&
+    Number.isFinite(Number(biasCenter.lat)) &&
+    Number.isFinite(Number(biasCenter.lng));
+
+  // Prefer Places API (New) AutocompleteSuggestion (required for 2025/2026+ projects)
+  if (google.maps.places?.AutocompleteSuggestion?.fetchAutocompleteSuggestions) {
+    try {
+      const request = {
+        input: q,
+        includedRegionCodes: ['in'],
+      };
+      if (hasBias) {
+        request.locationBias = {
+          center: { lat: Number(biasCenter.lat), lng: Number(biasCenter.lng) },
+          radius: 80000,
+        };
+      }
+      const { suggestions } =
+        await google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions(request);
+
+      if (Array.isArray(suggestions) && suggestions.length > 0) {
+        return suggestions
+          .filter((s) => s.placePrediction)
+          .slice(0, 6)
+          .map((s) => {
+            const pred = s.placePrediction;
+            const fullText = pred.text?.text || '';
+            const mainText = pred.mainText?.text || fullText.split(',')[0];
+            return {
+              placeId: pred.placeId,
+              shortName: mainText,
+              label: fullText,
+              needsDetails: true,
+              placePrediction: pred,
+            };
+          });
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
+  // Fallback for projects with legacy Places API enabled
   if (!google.maps.places?.AutocompleteService) return [];
 
   const service = new google.maps.places.AutocompleteService();
@@ -81,12 +161,7 @@ export async function searchGooglePlaces(query, biasCenter = null) {
     input: q,
     componentRestrictions: { country: 'in' },
   };
-
-  if (
-    biasCenter &&
-    Number.isFinite(Number(biasCenter.lat)) &&
-    Number.isFinite(Number(biasCenter.lng))
-  ) {
+  if (hasBias) {
     request.locationBias = new google.maps.Circle({
       center: { lat: Number(biasCenter.lat), lng: Number(biasCenter.lng) },
       radius: 80000,
@@ -112,10 +187,29 @@ export async function searchGooglePlaces(query, biasCenter = null) {
 }
 
 /**
- * Resolves a Google place_id into { lat, lng, shortName, label }.
+ * Resolves a selected place suggestion into { lat, lng, shortName, label }.
  */
-export async function getGooglePlaceCoordinates(placeId) {
+export async function getGooglePlaceCoordinates(placeOrId) {
   const google = await loadGoogleMapsApi();
+
+  if (typeof placeOrId === 'object' && placeOrId?.placePrediction?.toPlace) {
+    const placeObj = placeOrId.placePrediction.toPlace();
+    await placeObj.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+    if (placeObj.location) {
+      return {
+        shortName:
+          placeObj.displayName ||
+          placeOrId.shortName ||
+          placeObj.formattedAddress?.split(',')[0] ||
+          'Place',
+        label: placeObj.formattedAddress || placeOrId.label || '',
+        lat: Number(placeObj.location.lat().toFixed(5)),
+        lng: Number(placeObj.location.lng().toFixed(5)),
+      };
+    }
+  }
+
+  const placeId = typeof placeOrId === 'string' ? placeOrId : placeOrId?.placeId;
   const container = document.createElement('div');
   const service = new google.maps.places.PlacesService(container);
 
@@ -145,75 +239,132 @@ export async function getGooglePlaceCoordinates(placeId) {
 }
 
 /**
- * Computes a road-snapped polyline between ordered waypoints using Google DirectionsService.
+ * Computes road-snapped polyline using Google Routes API v2, falling back to DirectionsService.
  */
 export async function fetchGoogleRoadRoute(waypoints = []) {
   const valid = (waypoints || []).filter(
     (w) => Number.isFinite(Number(w.lat)) && Number.isFinite(Number(w.lng))
   );
-  if (valid.length < 2) {
-    return null;
-  }
-
-  const google = await loadGoogleMapsApi();
-  const directionsService = new google.maps.DirectionsService();
-
-  const origin = { lat: Number(valid[0].lat), lng: Number(valid[0].lng) };
-  const destination = {
-    lat: Number(valid[valid.length - 1].lat),
-    lng: Number(valid[valid.length - 1].lng),
-  };
-  const middle = valid.slice(1, 24).map((w) => ({
-    location: { lat: Number(w.lat), lng: Number(w.lng) },
-    stopover: true,
-  }));
+  if (valid.length < 2) return null;
 
   const straightKm = computeTotalPathKm(valid);
-  const modes =
-    straightKm <= 25
-      ? [google.maps.TravelMode.WALKING, google.maps.TravelMode.DRIVING]
-      : [google.maps.TravelMode.DRIVING, google.maps.TravelMode.WALKING];
 
-  for (const travelMode of modes) {
-    try {
-      const result = await new Promise((resolve, reject) => {
-        directionsService.route(
-          {
-            origin,
-            destination,
-            waypoints: middle,
-            travelMode,
-            optimizeWaypoints: false,
+  // 1) Try modern Routes API v2 (standard on 2025/2026+ Google Cloud projects)
+  if (GOOGLE_MAPS_KEY) {
+    const routeModes = straightKm <= 25 ? ['WALK', 'DRIVE'] : ['DRIVE', 'WALK'];
+    const intermediates = valid.slice(1, -1).map((w) => ({
+      location: { latLng: { latitude: Number(w.lat), longitude: Number(w.lng) } },
+    }));
+
+    for (const travelMode of routeModes) {
+      try {
+        const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': GOOGLE_MAPS_KEY,
+            'X-Goog-FieldMask': 'routes.distanceMeters,routes.polyline.encodedPolyline',
           },
-          (res, status) => {
-            if (status === google.maps.DirectionsStatus.OK && res?.routes?.[0]) {
-              resolve(res);
-            } else {
-              reject(new Error(status));
+          body: JSON.stringify({
+            origin: {
+              location: { latLng: { latitude: Number(valid[0].lat), longitude: Number(valid[0].lng) } },
+            },
+            destination: {
+              location: {
+                latLng: {
+                  latitude: Number(valid[valid.length - 1].lat),
+                  longitude: Number(valid[valid.length - 1].lng),
+                },
+              },
+            },
+            intermediates,
+            travelMode,
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const route = data?.routes?.[0];
+          const encoded = route?.polyline?.encodedPolyline;
+          if (encoded) {
+            const decoded = decodeEncodedPolyline(encoded);
+            if (decoded.length >= 2) {
+              return {
+                routePath: downsamplePath(decoded, 450),
+                distanceKm: Math.round(((route.distanceMeters || 0) / 1000) * 10) / 10,
+                snapped: true,
+              };
             }
           }
-        );
-      });
-
-      const route = result.routes[0];
-      const overview = (route.overview_path || []).map((pt) => ({
-        lat: Number(pt.lat().toFixed(5)),
-        lng: Number(pt.lng().toFixed(5)),
-      }));
-      const totalMeters = (route.legs || []).reduce(
-        (sum, leg) => sum + (leg.distance?.value || 0),
-        0
-      );
-      if (overview.length >= 2) {
-        return {
-          routePath: downsamplePath(overview, 450),
-          distanceKm: Math.round((totalMeters / 1000) * 10) / 10,
-          snapped: true,
-        };
+        }
+      } catch {
+        // Fallback below
       }
-    } catch {
-      // Try next travelMode or fallback
     }
+  }
+
+  // 2) Fallback for older projects with legacy DirectionsService enabled
+  try {
+    const google = await loadGoogleMapsApi();
+    const directionsService = new google.maps.DirectionsService();
+    const origin = { lat: Number(valid[0].lat), lng: Number(valid[0].lng) };
+    const destination = {
+      lat: Number(valid[valid.length - 1].lat),
+      lng: Number(valid[valid.length - 1].lng),
+    };
+    const middle = valid.slice(1, 24).map((w) => ({
+      location: { lat: Number(w.lat), lng: Number(w.lng) },
+      stopover: true,
+    }));
+
+    const modes =
+      straightKm <= 25
+        ? [google.maps.TravelMode.WALKING, google.maps.TravelMode.DRIVING]
+        : [google.maps.TravelMode.DRIVING, google.maps.TravelMode.WALKING];
+
+    for (const travelMode of modes) {
+      try {
+        const result = await new Promise((resolve, reject) => {
+          directionsService.route(
+            {
+              origin,
+              destination,
+              waypoints: middle,
+              travelMode,
+              optimizeWaypoints: false,
+            },
+            (res, status) => {
+              if (status === google.maps.DirectionsStatus.OK && res?.routes?.[0]) {
+                resolve(res);
+              } else {
+                reject(new Error(status));
+              }
+            }
+          );
+        });
+
+        const route = result.routes[0];
+        const overview = (route.overview_path || []).map((pt) => ({
+          lat: Number(pt.lat().toFixed(5)),
+          lng: Number(pt.lng().toFixed(5)),
+        }));
+        const totalMeters = (route.legs || []).reduce(
+          (sum, leg) => sum + (leg.distance?.value || 0),
+          0
+        );
+        if (overview.length >= 2) {
+          return {
+            routePath: downsamplePath(overview, 450),
+            distanceKm: Math.round((totalMeters / 1000) * 10) / 10,
+            snapped: true,
+          };
+        }
+      } catch {
+        // Try next travelMode
+      }
+    }
+  } catch {
+    // Caller falls back cleanly to OSRM
   }
 
   return null;

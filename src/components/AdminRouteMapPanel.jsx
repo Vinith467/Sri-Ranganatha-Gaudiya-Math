@@ -247,10 +247,10 @@ function AdminRouteMapEditor({
 
   const handleSelectSearchPlace = async (place) => {
     let resolved = place;
-    if (place.needsDetails && place.placeId) {
+    if (place.needsDetails && (place.placeId || place.placePrediction)) {
       setSearchingPlaces(true);
       try {
-        const coords = await getGooglePlaceCoordinates(place.placeId);
+        const coords = await getGooglePlaceCoordinates(place);
         resolved = { ...place, ...coords };
       } catch (err) {
         onNotice?.(err?.message || 'Could not resolve place coordinates.');
