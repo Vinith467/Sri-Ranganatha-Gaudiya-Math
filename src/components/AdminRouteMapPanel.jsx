@@ -210,6 +210,16 @@ function AdminRouteMapEditor({
     await rebuildRoadPath(next);
   };
 
+  const handleWaypointDrag = async (idx, coords) => {
+    const next = waypoints.map((wp, i) =>
+      i === idx ? { ...wp, lat: Number(coords.lat), lng: Number(coords.lng) } : wp
+    );
+    setWaypoints(next);
+    if (next.length >= 2) {
+      await rebuildRoadPath(next);
+    }
+  };
+
   const updateWaypointField = (idx, field, value) => {
     setWaypoints((prev) =>
       prev.map((wp, i) => (i === idx ? { ...wp, [field]: value } : wp))
@@ -401,6 +411,14 @@ function AdminRouteMapEditor({
                   ))}
                 </div>
               )}
+
+              <p className="route-search-hint">
+                {searchingPlaces
+                  ? 'Searching places...'
+                  : placeQuery.trim().length >= 3 && visiblePlaceResults.length === 0
+                    ? 'Tip: Paste any Google Maps link (maps.app.goo.gl) or type a shorter area name like Peenya, Hesaraghatta, Tirupati.'
+                    : 'Click on the map to drop a pin anytime, or drag any pin to fine-tune its exact spot.'}
+              </p>
             </div>
 
             <div className="route-map-frame">
@@ -417,6 +435,7 @@ function AdminRouteMapEditor({
                     stopType: nextStopType,
                   })
                 }
+                onWaypointDrag={handleWaypointDrag}
                 focusTarget={focusTarget}
                 fitTrigger={fitTrigger}
                 height="470px"

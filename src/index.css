@@ -5126,3 +5126,47 @@ img {
   background: #e0e7ff;
   color: #3730a3;
 }
+
+.leaflet-map-host {
+  position: relative;
+  width: 100%;
+}
+
+.map-style-toggle {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 450;
+  display: inline-flex;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid rgba(110, 29, 33, 0.22);
+  border-radius: 999px;
+  padding: 2px;
+  box-shadow: 0 3px 10px rgba(35, 18, 16, 0.16);
+  backdrop-filter: blur(6px);
+}
+
+.map-style-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.map-style-btn.is-active {
+  background: var(--maroon);
+  color: #fff;
+}
+
+.route-search-hint {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}

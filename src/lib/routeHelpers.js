@@ -171,8 +171,9 @@ export function parseCoordsOrMapsUrl(input) {
 }
 
 /**
- * Fast Rapido/Google-Maps style autocomplete using Photon (prefix matching biased around Karnataka/AP)
- * with Nominatim + Google Maps URL/coordinate parsing fallback.
+ * Fast Rapido/Google-Maps style autocomplete:
+ * Uses same-origin /api/place-search (bypasses Brave/browser CORS blockers, expands Google Maps
+ * links, and progressively parses Indian addresses), with direct browser fallback for local dev.
  */
 export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
   const q = String(queryText || '').trim();
@@ -183,6 +184,22 @@ export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
 
   const biasLat = Number.isFinite(Number(biasCoords?.lat)) ? Number(biasCoords.lat) : 13.25;
   const biasLng = Number.isFinite(Number(biasCoords?.lng)) ? Number(biasCoords.lng) : 78.35;
+
+  // 1. Prefer same-origin serverless geocoder (/api/place-search)
+  try {
+    const apiRes = await fetch(
+      `/api/place-search?q=${encodeURIComponent(q)}&lat=${biasLat}&lng=${biasLng}`
+    );
+    const contentType = apiRes.headers.get('content-type') || '';
+    if (apiRes.ok && contentType.includes('application/json')) {
+      const data = await apiRes.json();
+      if (Array.isArray(data?.results) && data.results.length > 0) {
+        return data.results;
+      }
+    }
+  } catch {
+    // Fallback to direct client geocoders below (e.g., during vite dev without Vercel functions)
+  }
 
   const results = [];
   const seenKeys = new Set();
@@ -195,69 +212,84 @@ export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
     }
   };
 
-  // 1. Photon API — built for rapid partial/prefix autocomplete on 2+ characters
-  try {
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-      q
-    )}&lat=${biasLat}&lon=${biasLng}&limit=8&lang=en`;
-    const res = await fetch(photonUrl, { headers: { Accept: 'application/json' } });
-    if (res.ok) {
-      const json = await res.json();
-      const features = Array.isArray(json?.features) ? json.features : [];
-      for (const f of features) {
-        const coords = f?.geometry?.coordinates;
-        const p = f?.properties || {};
-        if (!Array.isArray(coords) || coords.length < 2) continue;
-        // Filter loosely to India region (lat 6..38, lng 68..98) unless few results
-        const lng = Number(coords[0]);
-        const lat = Number(coords[1]);
-        if (lat < 6 || lat > 38 || lng < 68 || lng > 98) continue;
-
-        const shortName =
-          p.name || p.street || p.suburb || p.locality || p.city || p.district || q;
-        const labelParts = [
-          p.name,
-          p.street && p.street !== p.name ? p.street : '',
-          p.suburb || p.locality,
-          p.city || p.town || p.village || p.district,
-          p.state,
-        ].filter(Boolean);
-        pushUnique({
-          placeId: `ph_${p.osm_id || results.length}_${lat.toFixed(4)}`,
-          shortName: String(shortName).trim(),
-          label: labelParts.join(', ') || shortName,
-          lat,
-          lng,
-        });
-      }
-    }
-  } catch {
-    // Fallback to Nominatim below
+  // Build progressive sub-queries so long Indian addresses fall back to street/area
+  const parts = q
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+  const subQueries = [q];
+  if (parts.length >= 2) {
+    const cityTail = parts[parts.length - 1];
+    subQueries.push(`${parts[parts.length - 2]}, ${cityTail}`);
+    subQueries.push(cityTail);
   }
 
-  // 2. Supplement/fallback via Nominatim if fewer than 3 matches
-  if (results.length < 3) {
+  for (const variant of subQueries) {
     try {
-      const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=in&q=${encodeURIComponent(
-        q
-      )}`;
-      const res = await fetch(nomUrl, { headers: { Accept: 'application/json' } });
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+        variant
+      )}&lat=${biasLat}&lon=${biasLng}&limit=8&lang=en`;
+      const res = await fetch(photonUrl, { headers: { Accept: 'application/json' } });
       if (res.ok) {
-        const list = await res.json();
-        if (Array.isArray(list)) {
-          for (const item of list) {
-            pushUnique({
-              placeId: `nm_${item.place_id}`,
-              shortName: String(item.display_name || '').split(',')[0].trim(),
-              label: item.display_name,
-              lat: Number(item.lat),
-              lng: Number(item.lon),
-            });
-          }
+        const json = await res.json();
+        const features = Array.isArray(json?.features) ? json.features : [];
+        for (const f of features) {
+          const coords = f?.geometry?.coordinates;
+          const p = f?.properties || {};
+          if (!Array.isArray(coords) || coords.length < 2) continue;
+          const lng = Number(coords[0]);
+          const lat = Number(coords[1]);
+          if (lat < 6 || lat > 38 || lng < 68 || lng > 98) continue;
+
+          const shortName =
+            p.name || p.street || p.suburb || p.locality || p.city || p.district || variant;
+          const labelParts = [
+            p.name,
+            p.street && p.street !== p.name ? p.street : '',
+            p.suburb || p.locality,
+            p.city || p.town || p.village || p.district,
+            p.state,
+          ].filter(Boolean);
+          pushUnique({
+            placeId: `ph_${p.osm_id || results.length}_${lat.toFixed(4)}`,
+            shortName: String(shortName).trim(),
+            label: labelParts.join(', ') || shortName,
+            lat,
+            lng,
+          });
         }
       }
     } catch {
-      // Ignore network fallback failure
+      // Continue
+    }
+    if (results.length >= 5) break;
+  }
+
+  if (results.length < 3) {
+    for (const variant of subQueries) {
+      try {
+        const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=in&q=${encodeURIComponent(
+          variant
+        )}`;
+        const res = await fetch(nomUrl, { headers: { Accept: 'application/json' } });
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list)) {
+            for (const item of list) {
+              pushUnique({
+                placeId: `nm_${item.place_id}`,
+                shortName: String(item.display_name || '').split(',')[0].trim(),
+                label: item.display_name,
+                lat: Number(item.lat),
+                lng: Number(item.lon),
+              });
+            }
+          }
+        }
+      } catch {
+        // Continue
+      }
+      if (results.length >= 4) break;
     }
   }
 

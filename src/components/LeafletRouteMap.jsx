@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { inferWaypointType } from '../lib/routeHelpers';
@@ -91,22 +91,30 @@ export function LeafletRouteMap({
   selfTrackerId = '',
   editable = false,
   onMapClick,
+  onWaypointDrag,
   focusTarget = null,
   fitTrigger = 0,
   height = '440px',
 }) {
+  const [mapStyle, setMapStyle] = useState('street');
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+  const baseTilesRef = useRef(null);
   const routeLayerRef = useRef(null);
   const stopsLayerRef = useRef(null);
   const walkersLayerRef = useRef(null);
   const walkerMarkersMapRef = useRef(new Map());
   const hasAutoFittedRef = useRef(false);
   const onMapClickRef = useRef(onMapClick);
+  const onWaypointDragRef = useRef(onWaypointDrag);
 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
   }, [onMapClick]);
+
+  useEffect(() => {
+    onWaypointDragRef.current = onWaypointDrag;
+  }, [onWaypointDrag]);
 
   // Initialize Leaflet map instance once
   useEffect(() => {
@@ -118,11 +126,7 @@ export function LeafletRouteMap({
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(map);
-
+    const baseTiles = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     const stopsLayer = L.layerGroup().addTo(map);
     const walkersLayer = L.layerGroup().addTo(map);
@@ -135,6 +139,7 @@ export function LeafletRouteMap({
     });
 
     mapRef.current = map;
+    baseTilesRef.current = baseTiles;
     routeLayerRef.current = routeLayer;
     stopsLayerRef.current = stopsLayer;
     walkersLayerRef.current = walkersLayer;
@@ -148,6 +153,7 @@ export function LeafletRouteMap({
       clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
+      baseTilesRef.current = null;
       routeLayerRef.current = null;
       stopsLayerRef.current = null;
       walkersLayerRef.current = null;
@@ -155,6 +161,40 @@ export function LeafletRouteMap({
       hasAutoFittedRef.current = false;
     };
   }, []);
+
+  // Swap clean Street (CartoDB Voyager) / Satellite (Esri World Imagery + labels)
+  useEffect(() => {
+    const baseTiles = baseTilesRef.current;
+    if (!baseTiles) return;
+    baseTiles.clearLayers();
+
+    if (mapStyle === 'satellite') {
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19,
+        }
+      ).addTo(baseTiles);
+
+      L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',
+        {
+          subdomains: 'abcd',
+          maxZoom: 20,
+        }
+      ).addTo(baseTiles);
+    } else {
+      L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+        {
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 20,
+        }
+      ).addTo(baseTiles);
+    }
+  }, [mapStyle]);
 
   // Update cursor hint when editable changes
   useEffect(() => {
@@ -215,6 +255,7 @@ export function LeafletRouteMap({
                 : `Checkpoint #${idx + 1}`;
       const marker = L.marker([Number(wp.lat), Number(wp.lng)], {
         icon: createWaypointIcon(wp, idx, validStops.length),
+        draggable: Boolean(editable),
         zIndexOffset:
           stopType === 'start' || stopType === 'end'
             ? 340
@@ -222,10 +263,19 @@ export function LeafletRouteMap({
               ? 280
               : 200,
       });
+      if (editable) {
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng();
+          onWaypointDragRef.current?.(idx, {
+            lat: Number(pos.lat.toFixed(5)),
+            lng: Number(pos.lng.toFixed(5)),
+          });
+        });
+      }
       marker.bindPopup(
         `<strong>${escapeHtml(wp.name || `Stop ${idx + 1}`)}</strong><br/><small>${typeLabel}</small>${
           wp.note ? `<div style="margin-top:4px;font-size:12px;">${escapeHtml(wp.note)}</div>` : ''
-        }`
+        }${editable ? '<div style="margin-top:4px;font-size:11px;color:#666;">Drag pin to adjust spot</div>' : ''}`
       );
       marker.addTo(stopsLayer);
     });
@@ -239,7 +289,7 @@ export function LeafletRouteMap({
       }
       hasAutoFittedRef.current = true;
     }
-  }, [waypoints, routePath]);
+  }, [waypoints, routePath, editable]);
 
   // Explicit recenter/fit trigger
   useEffect(() => {
@@ -333,11 +383,29 @@ export function LeafletRouteMap({
   }, [focusTarget]);
 
   return (
-    <div
-      ref={containerRef}
-      className="leaflet-route-canvas"
-      style={{ height }}
-      aria-label="Padayatra Live Route Map"
-    />
+    <div className="leaflet-map-host">
+      <div
+        ref={containerRef}
+        className="leaflet-route-canvas"
+        style={{ height }}
+        aria-label="Padayatra Live Route Map"
+      />
+      <div className="map-style-toggle" role="group" aria-label="Map layer">
+        <button
+          type="button"
+          className={`map-style-btn ${mapStyle === 'street' ? 'is-active' : ''}`}
+          onClick={() => setMapStyle('street')}
+        >
+          Map
+        </button>
+        <button
+          type="button"
+          className={`map-style-btn ${mapStyle === 'satellite' ? 'is-active' : ''}`}
+          onClick={() => setMapStyle('satellite')}
+        >
+          Satellite
+        </button>
+      </div>
+    </div>
   );
 }
