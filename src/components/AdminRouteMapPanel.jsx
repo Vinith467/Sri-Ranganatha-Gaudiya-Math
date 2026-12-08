@@ -47,11 +47,14 @@ const STOP_TYPE_OPTIONS = [
 ];
 
 export function AdminRouteMapPanel(props) {
-  return <AdminRouteMapEditor key={props.selectedEventId || 'none'} {...props} />;
+  const matchedEvent = (props.events || []).find((e) => e.id === props.selectedEventId);
+  const hydratedKey = matchedEvent ? `ready_${matchedEvent.id}` : 'waiting';
+  return <AdminRouteMapEditor key={hydratedKey} {...props} />;
 }
 
 function AdminRouteMapEditor({
   events = [],
+  loadingEvents = false,
   selectedEventId,
   onSelectEvent,
   onRouteSaved,
@@ -121,9 +124,11 @@ function AdminRouteMapEditor({
     return () => unsub();
   }, [selectedEventId, onNotice]);
 
+  const hasEventDoc = Boolean(selectedEvent);
+
   // Auto-save any route edits to Firestore so Public & Admin stay in sync automatically
   useEffect(() => {
-    if (!selectedEventId || !dirtyRef.current) return () => {};
+    if (!selectedEventId || !hasEventDoc || !dirtyRef.current) return () => {};
 
     const timer = setTimeout(async () => {
       setAutoSyncLabel('Saving live...');
@@ -148,6 +153,7 @@ function AdminRouteMapEditor({
     return () => clearTimeout(timer);
   }, [
     selectedEventId,
+    hasEventDoc,
     selectedEvent?.title,
     routeEnabled,
     routeName,
@@ -490,7 +496,11 @@ function AdminRouteMapEditor({
 
       {events.length === 0 ? (
         <div className="empty-events-box">
-          <p>Create an event first under Create &amp; Manage Events to configure its route map.</p>
+          <p>
+            {loadingEvents
+              ? 'Loading event and saved route checkpoints...'
+              : 'Create an event first under Create & Manage Events to configure its route map.'}
+          </p>
         </div>
       ) : (
         <div className="admin-route-split">

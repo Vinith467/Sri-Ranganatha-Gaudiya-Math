@@ -114,6 +114,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
 
   const [activeTab, setActiveTab] = useState(() => getTabFromHash()); // 'applications' | 'sponsors' | 'events' | 'festivals'
   const [events, setEvents] = useState([]);
+  const [eventsLoaded, setEventsLoaded] = useState(false);
   const [festivals, setFestivals] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState(() => getSavedAdminEventId());
   const [applications, setApplications] = useState([]);
@@ -194,6 +195,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
       .then((list) => {
         if (!active) return;
         setEvents(list);
+        setEventsLoaded(true);
         if (list.length > 0) {
           setSelectedEventId((prev) =>
             prev && list.some((e) => e.id === prev) ? prev : list[0].id
@@ -202,6 +204,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
         onEventsChanged?.(list);
       })
       .catch((err) => {
+        if (active) setEventsLoaded(true);
         console.error('Failed to fetch events:', err);
       });
     fetchAllFestivals()
@@ -1178,6 +1181,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
             {activeTab === 'route' && (
               <AdminRouteMapPanel
                 events={events}
+                loadingEvents={!eventsLoaded}
                 selectedEventId={selectedEventId}
                 onSelectEvent={setSelectedEventId}
                 onRouteSaved={handleRouteSaved}
