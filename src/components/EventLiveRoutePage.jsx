@@ -20,7 +20,9 @@ import { UI_TRANSLATIONS } from '../data/translations';
 import {
   computeRouteProgress,
   formatTrackerAgo,
+  getRouteDayNumbers,
   getStoredTrackerIdentity,
+  getWaypointDay,
   haversineDistanceKm,
   inferWaypointType,
   saveStoredTrackerName,
@@ -48,6 +50,7 @@ export function EventLiveRoutePage({ event, onBack }) {
   const [gpsError, setGpsError] = useState('');
   const [focusTarget, setFocusTarget] = useState(null);
   const [fitTrigger, setFitTrigger] = useState(0);
+  const [selectedDayTab, setSelectedDayTab] = useState('all');
 
   const watchIdRef = useRef(null);
   const lastPushRef = useRef({ time: 0, lat: null, lng: null });
@@ -101,6 +104,17 @@ export function EventLiveRoutePage({ event, onBack }) {
     () => trackers.find((tr) => (tr.id || tr.trackerId) === identity.trackerId) || null,
     [trackers, identity.trackerId]
   );
+
+  const dayNumbers = useMemo(
+    () => getRouteDayNumbers(waypoints, liveEvent.routeTotalDays || 1),
+    [waypoints, liveEvent.routeTotalDays]
+  );
+
+  const visibleStopsEntries = useMemo(() => {
+    return waypoints
+      .map((wp, idx) => ({ wp, idx, day: getWaypointDay(wp) }))
+      .filter((entry) => selectedDayTab === 'all' || entry.day === Number(selectedDayTab));
+  }, [waypoints, selectedDayTab]);
 
   const leadTracker = useMemo(() => {
     if (selfTracker) return selfTracker;
@@ -508,8 +522,31 @@ export function EventLiveRoutePage({ event, onBack }) {
               {waypoints.length > 0 && (
                 <div className="live-stops-timeline">
                   <h4>{t.routeStopsTitle}</h4>
+                  {dayNumbers.length > 1 && (
+                    <div className="route-day-filter-bar">
+                      <button
+                        type="button"
+                        className={`route-day-chip ${selectedDayTab === 'all' ? 'is-active' : ''}`}
+                        onClick={() => setSelectedDayTab('all')}
+                      >
+                        All Days ({waypoints.length})
+                      </button>
+                      {dayNumbers.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          className={`route-day-chip ${
+                            Number(selectedDayTab) === d ? 'is-active' : ''
+                          }`}
+                          onClick={() => setSelectedDayTab(d)}
+                        >
+                          Day {d}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <ol>
-                    {waypoints.map((wp, idx) => {
+                    {visibleStopsEntries.map(({ wp, idx, day }) => {
                       const stopType = inferWaypointType(wp, idx, waypoints.length);
                       return (
                         <li key={wp.id || idx}>
@@ -523,7 +560,7 @@ export function EventLiveRoutePage({ event, onBack }) {
                               {stopType === 'start' ? (
                                 'S'
                               ) : stopType === 'end' ? (
-                                'G'
+                                'E'
                               ) : stopType === 'food' ? (
                                 <Utensils size={12} />
                               ) : stopType === 'stay' ? (
@@ -534,6 +571,9 @@ export function EventLiveRoutePage({ event, onBack }) {
                             </span>
                             <div className="live-stop-text">
                               <span className="live-stop-name-row">
+                                {dayNumbers.length > 1 && (
+                                  <em className="stop-mini-tag is-day">Day {day}</em>
+                                )}
                                 <span>{wp.name}</span>
                                 {stopType === 'food' && (
                                   <em className="stop-mini-tag is-food">{t.foodPointLabel}</em>

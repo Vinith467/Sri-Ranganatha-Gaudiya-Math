@@ -65,6 +65,7 @@ export const UI_TRANSLATIONS = {
       festivalShareInvite:
         'Warmly inviting you and your family to join this auspicious celebration at Sri Ranganatha Gaudiya Mutt.',
       readMorePrompt: 'Read full details & timings:',
+      noActiveFestivals: 'Upcoming festivals and Ekadashi observances will be announced here soon.',
     },
     sevaSection: {
       kicker: 'Bhakti & Offerings',
@@ -108,7 +109,7 @@ export const UI_TRANSLATIONS = {
       sharingActiveAs: 'Live sharing as',
       leftLabel: 'to destination',
       startLabel: 'Start',
-      goalLabel: 'Destination',
+      goalLabel: 'End',
       walkingLiveLabel: 'walking live',
       yourProgress: 'Your Route Progress',
       leadWalker: 'Lead Group',
@@ -120,9 +121,9 @@ export const UI_TRANSLATIONS = {
       noActiveWalkers:
         'No one is sharing live GPS right now. Enter your name above and tap Allow Location to appear on the map!',
       youTag: 'You',
-      routeStopsTitle: 'Route Checkpoints, Food & Night Stay',
-      foodPointLabel: 'Food / Prasadam',
-      nightStayLabel: 'Night Stay',
+      routeStopsTitle: 'Day-Wise Route Stops, Lunch & Halting Points',
+      foodPointLabel: 'Lunch Point',
+      nightStayLabel: 'Halting Point',
       checkpointLabel: 'Checkpoint',
       legendWalker: 'Live Padayatri',
       noRouteConfigured:
@@ -203,6 +204,7 @@ export const UI_TRANSLATIONS = {
       festivalShareInvite:
         'ಶ್ರೀ ರಂಗನಾಥ ಗೌಡೀಯ ಮಠದಲ್ಲಿ ನಡೆಯುವ ಈ ಪವಿತ್ರ ಉತ್ಸವದಲ್ಲಿ ತಮ್ಮ ಕುಟುಂಬ ಮತ್ತು ಸ್ನೇಹಿತರೊಂದಿಗೆ ಪಾಲ್ಗೊಳ್ಳಲು ಆದರದ ಆಹ್ವಾನ.',
       readMorePrompt: 'ಸಂಪೂರ್ಣ ವಿವರ ಮತ್ತು ಸಮಯಕ್ಕಾಗಿ:',
+      noActiveFestivals: 'ಮುಂಬರುವ ಉತ್ಸವಗಳು ಮತ್ತು ಏಕಾದಶಿ ವ್ರತಗಳ ವಿವರಗಳನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಪ್ರಕಟಿಸಲಾಗುವುದು.',
     },
     sevaSection: {
       kicker: 'ಭಕ್ತಿ ಮತ್ತು ಅರ್ಪಣೆಗಳು',
@@ -258,9 +260,9 @@ export const UI_TRANSLATIONS = {
       noActiveWalkers:
         'ಸದ್ಯ ಯಾರೂ ನೇರ ಸ್ಥಳ ಹಂಚಿಕೊಳ್ಳುತ್ತಿಲ್ಲ. ಮೇಲೆ ನಿಮ್ಮ ಹೆಸರು ನಮೂದಿಸಿ ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ!',
       youTag: 'ನೀವು',
-      routeStopsTitle: 'ನಿಲ್ದಾಣಗಳು, ಪ್ರಸಾದ ಮತ್ತು ವಸತಿ',
-      foodPointLabel: 'ಪ್ರಸಾದ / ಊಟ',
-      nightStayLabel: 'ರಾತ್ರಿ ವಸತಿ',
+      routeStopsTitle: 'ದಿನವಾರು ನಿಲ್ದಾಣಗಳು, ಭೋಜನ ಮತ್ತು ತಂಗುದಾಣಗಳು',
+      foodPointLabel: 'ಮಧ್ಯಾಹ್ನ ಭೋಜನ ಸ್ಥಳ',
+      nightStayLabel: 'ತಂಗುದಾಣ (Halting)',
       checkpointLabel: 'ನಿಲ್ದಾಣ',
       legendWalker: 'ನೇರ ಪಾದಯಾತ್ರಿ',
       noRouteConfigured:

@@ -5208,3 +5208,72 @@ img {
   top: 6px;
   left: 6px;
 }
+
+.stop-type-pill.type-day.is-active {
+  background: var(--maroon);
+  color: #fff;
+  border-color: var(--maroon);
+}
+
+.stop-type-pill.type-add-day {
+  border-style: dashed;
+  border-color: var(--maroon);
+  color: var(--maroon-deep);
+}
+
+.route-day-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.route-day-chip {
+  padding: 0.25rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid #dfd3c0;
+  background: #fdfaf4;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.route-day-chip.is-active {
+  background: var(--maroon);
+  border-color: var(--maroon);
+  color: #fff;
+}
+
+.route-wp-day-select {
+  padding: 0.22rem 0.42rem;
+  border-radius: 6px;
+  border: 1px solid #dfd3c0;
+  background: #fff9ef;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--maroon-deep);
+}
+
+.stop-mini-tag.is-day {
+  background: #f3e8d2;
+  color: var(--maroon-deep);
+}
+
+.admin-event-row.is-switched-off {
+  opacity: 0.72;
+  background: #faf6f0;
+}
+
+.festival-off-tag {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #fee2e2;
+  color: #991b1b;
+}

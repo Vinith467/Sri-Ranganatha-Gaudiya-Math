@@ -15,7 +15,21 @@ import {
 } from '../lib/mapMarkerHtml';
 import { inferWaypointType } from '../lib/routeHelpers';
 
-const STREET_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const STREET_STYLE = {
+  version: 8,
+  sources: {
+    'esri-street': {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      maxzoom: 18,
+      attribution: 'Tiles &copy; Esri',
+    },
+  },
+  layers: [{ id: 'esri-street-layer', type: 'raster', source: 'esri-street' }],
+};
 
 const SATELLITE_STYLE = {
   version: 8,
@@ -159,7 +173,7 @@ export function FreeVectorRouteMap({
 
     const map = new MapLibreMap({
       container: containerRef.current,
-      style: STREET_STYLE_URL,
+      style: STREET_STYLE,
       center: [78.35, 13.25], // [lng, lat] Bengaluru -> Tirupati region
       zoom: 7.5,
       attributionControl: { compact: true },
@@ -199,12 +213,12 @@ export function FreeVectorRouteMap({
     };
   }, []);
 
-  // Switch Street (OpenFreeMap crisp vector) vs Satellite (Esri World Imagery + labels)
+  // Switch Street (Esri World Street Map) vs Satellite (Esri World Imagery + labels)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleAppliedRef.current === mapStyle) return;
     styleAppliedRef.current = mapStyle;
-    map.setStyle(mapStyle === 'satellite' ? SATELLITE_STYLE : STREET_STYLE_URL);
+    map.setStyle(mapStyle === 'satellite' ? SATELLITE_STYLE : STREET_STYLE);
   }, [mapStyle]);
 
   // Cursor hint when editable changes

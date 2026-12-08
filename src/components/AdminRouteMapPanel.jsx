@@ -25,6 +25,8 @@ import {
   computeTotalPathKm,
   fetchRoadRouteGeometry,
   formatTrackerAgo,
+  getRouteDayNumbers,
+  getWaypointDay,
   inferWaypointType,
   parseCoordsOrMapsUrl,
   searchPlacesAutocomplete,
@@ -39,9 +41,9 @@ import { RouteMapView } from './RouteMapView';
 const STOP_TYPE_OPTIONS = [
   { value: 'start', label: 'Start', icon: Flag },
   { value: 'checkpoint', label: 'Checkpoint', icon: MapPin },
-  { value: 'food', label: 'Food Point', icon: Utensils },
-  { value: 'stay', label: 'Night Stay', icon: Moon },
-  { value: 'end', label: 'Destination', icon: Flag },
+  { value: 'food', label: 'Lunch Point', icon: Utensils },
+  { value: 'stay', label: 'Halting Point', icon: Moon },
+  { value: 'end', label: 'End', icon: Flag },
 ];
 
 export function AdminRouteMapPanel(props) {
@@ -80,6 +82,14 @@ function AdminRouteMapEditor({
       ? 'checkpoint'
       : 'start'
   );
+  const [totalDays, setTotalDays] = useState(() =>
+    getRouteDayNumbers(
+      Array.isArray(selectedEvent?.routeWaypoints) ? selectedEvent.routeWaypoints : [],
+      selectedEvent?.routeTotalDays || 1
+    ).length
+  );
+  const [activeDay, setActiveDay] = useState(1);
+  const [dayListFilter, setDayListFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [calculatingPath, setCalculatingPath] = useState(false);
   const [autoSyncLabel, setAutoSyncLabel] = useState('Synced live');
@@ -122,6 +132,7 @@ function AdminRouteMapEditor({
         const saved = await saveEventRoute(selectedEventId, {
           routeEnabled,
           routeName: routeName || selectedEvent?.title || '',
+          routeTotalDays: totalDays,
           routeWaypoints: waypoints,
           routePath,
           routeDistanceKm: distanceToSave,
@@ -140,6 +151,7 @@ function AdminRouteMapEditor({
     selectedEvent?.title,
     routeEnabled,
     routeName,
+    totalDays,
     waypoints,
     routePath,
     routeDistanceKm,
@@ -214,20 +226,22 @@ function AdminRouteMapEditor({
     }
   };
 
-  const defaultStopNameForType = (type, count) => {
-    if (type === 'start') return 'Start Point';
-    if (type === 'food') return `Food Point ${count}`;
-    if (type === 'stay') return `Night Stay ${count}`;
-    if (type === 'end') return 'Destination';
-    return `Checkpoint ${count}`;
+  const defaultStopNameForType = (type, count, dayNum = activeDay) => {
+    if (type === 'start') return `Day ${dayNum} Start`;
+    if (type === 'food') return `Day ${dayNum} Lunch Point`;
+    if (type === 'stay') return `Day ${dayNum} Halting Point`;
+    if (type === 'end') return `Day ${dayNum} End`;
+    return `Day ${dayNum} Checkpoint ${count}`;
   };
 
-  const handleAddWaypoint = async ({ name, lat, lng, stopType }) => {
+  const handleAddWaypoint = async ({ name, lat, lng, stopType, dayNumber }) => {
     const typeToUse = stopType || nextStopType;
+    const dayToUse = Math.max(1, parseInt(dayNumber ?? activeDay, 10) || 1);
     const nextStop = {
       id: `wp_${Date.now().toString(36)}`,
-      name: name || defaultStopNameForType(typeToUse, waypoints.length + 1),
+      name: name || defaultStopNameForType(typeToUse, waypoints.length + 1, dayToUse),
       stopType: typeToUse,
+      dayNumber: dayToUse,
       note: '',
       lat: Number(lat),
       lng: Number(lng),
@@ -244,6 +258,26 @@ function AdminRouteMapEditor({
       await rebuildRoadPath(nextWaypoints);
     }
   };
+
+  const handleAddDay = () => {
+    const nextDay = totalDays + 1;
+    dirtyRef.current = true;
+    setAutoSyncLabel('Saving live...');
+    setTotalDays(nextDay);
+    setActiveDay(nextDay);
+    setNextStopType('start');
+  };
+
+  const dayNumbers = useMemo(
+    () => getRouteDayNumbers(waypoints, totalDays),
+    [waypoints, totalDays]
+  );
+
+  const visibleCheckpointEntries = useMemo(() => {
+    return waypoints
+      .map((wp, idx) => ({ wp, idx, day: getWaypointDay(wp) }))
+      .filter((entry) => dayListFilter === 'all' || entry.day === Number(dayListFilter));
+  }, [waypoints, dayListFilter]);
 
   const handleSelectSearchPlace = async (place) => {
     let resolved = place;
@@ -354,6 +388,7 @@ function AdminRouteMapEditor({
       const saved = await saveEventRoute(selectedEventId, {
         routeEnabled,
         routeName: routeName || selectedEvent?.title || '',
+        routeTotalDays: totalDays,
         routeWaypoints: waypoints,
         routePath: pathToSave,
         routeDistanceKm: distanceToSave,
@@ -462,7 +497,31 @@ function AdminRouteMapEditor({
           {/* Left Side: Pin Type Picker + Instant Place Autocomplete + Interactive Map */}
           <div className="admin-route-map-col">
             <div className="stop-type-selector-bar">
-              <span className="stop-type-label">Pin Type to Add:</span>
+              <span className="stop-type-label">Padayatra Day:</span>
+              <div className="stop-type-pills">
+                {dayNumbers.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`stop-type-pill type-day ${activeDay === d ? 'is-active' : ''}`}
+                    onClick={() => setActiveDay(d)}
+                  >
+                    <span>Day {d}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="stop-type-pill type-add-day"
+                  onClick={handleAddDay}
+                >
+                  <Plus size={13} />
+                  <span>Add Day</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="stop-type-selector-bar">
+              <span className="stop-type-label">Pin Type (Day {activeDay}):</span>
               <div className="stop-type-pills">
                 {STOP_TYPE_OPTIONS.map((opt) => {
                   const IconComp = opt.icon;
@@ -580,103 +639,147 @@ function AdminRouteMapEditor({
 
               {waypoints.length === 0 ? (
                 <p className="muted-hint">
-                  No stops added yet. Pick Start, Checkpoint, Food Point, or Night Stay and search
-                  or click on the map.
+                  No stops added yet. Choose Day 1 (or + Add Day), pick Start / Checkpoint / Lunch
+                  Point / Halting Point / End, and search or click on the map.
                 </p>
               ) : (
-                <ol className="route-waypoints-editor">
-                  {waypoints.map((wp, idx) => {
-                    const resolvedType = inferWaypointType(wp, idx, waypoints.length);
-                    return (
-                      <li key={wp.id || idx} className="route-wp-item is-detailed">
-                        <div className="route-wp-top-row">
-                          <span className={`route-wp-badge is-${resolvedType}`}>
-                            {resolvedType === 'start'
-                              ? 'S'
-                              : resolvedType === 'end'
-                                ? 'G'
-                                : resolvedType === 'food'
-                                  ? 'F'
-                                  : resolvedType === 'stay'
-                                    ? 'N'
-                                    : idx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            className="route-wp-name-input"
-                            value={wp.name}
-                            onChange={(e) => updateWaypointField(idx, 'name', e.target.value)}
-                            placeholder="Stop name"
-                          />
-                          <div className="route-wp-btns">
-                            <button
-                              type="button"
-                              title="Focus on map"
-                              onClick={() =>
-                                setFocusTarget({ lat: wp.lat, lng: wp.lng, ts: Date.now() })
+                <>
+                  {dayNumbers.length > 1 && (
+                    <div className="route-day-filter-bar">
+                      <button
+                        type="button"
+                        className={`route-day-chip ${dayListFilter === 'all' ? 'is-active' : ''}`}
+                        onClick={() => setDayListFilter('all')}
+                      >
+                        All Days ({waypoints.length})
+                      </button>
+                      {dayNumbers.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          className={`route-day-chip ${
+                            Number(dayListFilter) === d ? 'is-active' : ''
+                          }`}
+                          onClick={() => setDayListFilter(d)}
+                        >
+                          Day {d} ({waypoints.filter((w) => getWaypointDay(w) === d).length})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <ol className="route-waypoints-editor">
+                    {visibleCheckpointEntries.map(({ wp, idx, day }) => {
+                      const resolvedType = inferWaypointType(wp, idx, waypoints.length);
+                      return (
+                        <li key={wp.id || idx} className="route-wp-item is-detailed">
+                          <div className="route-wp-top-row">
+                            <span className={`route-wp-badge is-${resolvedType}`} title={`Day ${day}`}>
+                              {resolvedType === 'start'
+                                ? 'S'
+                                : resolvedType === 'end'
+                                  ? 'E'
+                                  : resolvedType === 'food'
+                                    ? 'L'
+                                    : resolvedType === 'stay'
+                                      ? 'H'
+                                      : idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              className="route-wp-name-input"
+                              value={wp.name}
+                              onChange={(e) => updateWaypointField(idx, 'name', e.target.value)}
+                              placeholder="Stop name"
+                            />
+                            <div className="route-wp-btns">
+                              <button
+                                type="button"
+                                title="Focus on map"
+                                onClick={() =>
+                                  setFocusTarget({ lat: wp.lat, lng: wp.lng, ts: Date.now() })
+                                }
+                              >
+                                <MapPin size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move earlier"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveWaypoint(idx, -1)}
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move later"
+                                disabled={idx === waypoints.length - 1}
+                                onClick={() => handleMoveWaypoint(idx, 1)}
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Remove stop"
+                                className="is-danger"
+                                onClick={() => handleRemoveWaypoint(idx)}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="route-wp-sub-row">
+                            <select
+                              className="route-wp-day-select"
+                              aria-label="Day number"
+                              value={day}
+                              onChange={(e) =>
+                                updateWaypointField(
+                                  idx,
+                                  'dayNumber',
+                                  Math.max(1, parseInt(e.target.value, 10) || 1)
+                                )
                               }
                             >
-                              <MapPin size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              title="Move earlier"
-                              disabled={idx === 0}
-                              onClick={() => handleMoveWaypoint(idx, -1)}
+                              {dayNumbers.map((d) => (
+                                <option key={d} value={d}>
+                                  Day {d}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              className={`route-wp-type-select is-${resolvedType}`}
+                              value={resolvedType}
+                              onChange={(e) =>
+                                updateWaypointField(idx, 'stopType', e.target.value)
+                              }
                             >
-                              <ArrowUp size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              title="Move later"
-                              disabled={idx === waypoints.length - 1}
-                              onClick={() => handleMoveWaypoint(idx, 1)}
-                            >
-                              <ArrowDown size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              title="Remove stop"
-                              className="is-danger"
-                              onClick={() => handleRemoveWaypoint(idx)}
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                              {STOP_TYPE_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              className="route-wp-note-input"
+                              value={wp.note || ''}
+                              onChange={(e) => updateWaypointField(idx, 'note', e.target.value)}
+                              placeholder={
+                                resolvedType === 'food'
+                                  ? 'Lunch timing / Prasadam note...'
+                                  : resolvedType === 'stay'
+                                    ? 'Halting place / Night stay note...'
+                                    : 'Optional timing or note...'
+                              }
+                            />
                           </div>
-                        </div>
-
-                        <div className="route-wp-sub-row">
-                          <select
-                            className={`route-wp-type-select is-${resolvedType}`}
-                            value={resolvedType}
-                            onChange={(e) =>
-                              updateWaypointField(idx, 'stopType', e.target.value)
-                            }
-                          >
-                            {STOP_TYPE_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="text"
-                            className="route-wp-note-input"
-                            value={wp.note || ''}
-                            onChange={(e) => updateWaypointField(idx, 'note', e.target.value)}
-                            placeholder={
-                              resolvedType === 'food'
-                                ? 'Timing / Prasadam note...'
-                                : resolvedType === 'stay'
-                                  ? 'Hall / Night stay note...'
-                                  : 'Optional timing or note...'
-                            }
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </>
               )}
             </div>
 

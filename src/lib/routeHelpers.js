@@ -103,10 +103,24 @@ export async function fetchRoadRouteGeometry(waypoints = []) {
 export const STOP_TYPE_META = {
   start: { label: 'Start', short: 'START' },
   checkpoint: { label: 'Checkpoint', short: 'STOP' },
-  food: { label: 'Food Point', short: 'FOOD' },
-  stay: { label: 'Night Stay', short: 'STAY' },
-  end: { label: 'Destination', short: 'GOAL' },
+  food: { label: 'Lunch Point', short: 'LUNCH' },
+  stay: { label: 'Halting Point', short: 'HALT' },
+  end: { label: 'End', short: 'END' },
 };
+
+export function getWaypointDay(wp) {
+  const num = parseInt(wp?.dayNumber, 10);
+  return Number.isFinite(num) && num >= 1 ? num : 1;
+}
+
+export function getRouteDayNumbers(waypoints = [], minDays = 1) {
+  const maxWpDay = (waypoints || []).reduce(
+    (max, wp) => Math.max(max, getWaypointDay(wp)),
+    1
+  );
+  const count = Math.max(1, Number(minDays) || 1, maxWpDay);
+  return Array.from({ length: count }, (_, idx) => idx + 1);
+}
 
 export function inferWaypointType(wp, index, total) {
   if (wp?.stopType && STOP_TYPE_META[wp.stopType]) return wp.stopType;

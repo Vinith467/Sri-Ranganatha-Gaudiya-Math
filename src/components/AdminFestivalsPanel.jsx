@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Languages, Pencil, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Eye, EyeOff, Languages, Pencil, Sparkles, Trash2, Upload } from 'lucide-react';
 import { DEFAULT_EVENTS } from '../data/templeContent';
 import { FESTIVALS_TRANSLATIONS_KN } from '../data/translations';
 import { uploadToCloudinary } from '../lib/cloudinary';
@@ -23,6 +23,8 @@ const EMPTY_FESTIVAL_FORM = {
   locationKn: 'ಶ್ರೀ ರಂಗನಾಥ ಗೌಡೀಯ ಮಠ',
   description: '',
   descriptionKn: '',
+  isVisible: true,
+  endDate: '',
 };
 
 const SUGGESTED_CATEGORIES = ['Satsang', 'Ekadashi', 'Mahotsav', 'Jayanti', 'Utsava'];
@@ -58,6 +60,8 @@ export function AdminFestivalsPanel({
       locationKn: fest.locationKn || '',
       description: fest.description || '',
       descriptionKn: fest.descriptionKn || '',
+      isVisible: fest.isVisible !== false,
+      endDate: fest.endDate || '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -221,6 +225,21 @@ export function AdminFestivalsPanel({
       onNotice?.('Festival deleted.');
     } catch (err) {
       onNotice?.(err?.message || 'Failed to delete festival.');
+    }
+  };
+
+  const handleToggleFestivalVisibility = async (fest) => {
+    const nextVisible = fest.isVisible === false;
+    try {
+      await updateFestivalEvent(fest.id, { isVisible: nextVisible });
+      await onReloadFestivals?.();
+      onNotice?.(
+        nextVisible
+          ? `"${fest.title}" switched ON and shown on the website.`
+          : `"${fest.title}" switched OFF and hidden from the website.`
+      );
+    } catch (err) {
+      onNotice?.(err?.message || 'Could not update festival visibility.');
     }
   };
 
@@ -390,6 +409,22 @@ export function AdminFestivalsPanel({
               onChange={(e) => setForm({ ...form, descriptionKn: e.target.value })}
             />
           </label>
+          <label className="field-group">
+            <span>Auto Switch-Off After Date (Optional)</span>
+            <input
+              type="date"
+              value={form.endDate || ''}
+              onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+            />
+          </label>
+          <label className="checkbox-inline" style={{ alignSelf: 'end', paddingBottom: '0.45rem' }}>
+            <input
+              type="checkbox"
+              checked={form.isVisible !== false}
+              onChange={(e) => setForm({ ...form, isVisible: e.target.checked })}
+            />
+            <span>Show on Public Website (Active)</span>
+          </label>
         </div>
 
         <div className="event-create-bottom">
@@ -444,34 +479,57 @@ export function AdminFestivalsPanel({
           </div>
         ) : (
           <div className="admin-events-cards">
-            {festivals.map((fest) => (
-              <div key={fest.id} className="admin-event-row">
-                <div>
-                  <strong>{fest.title}</strong>
-                  <span>
-                    {fest.category ? `${fest.category} • ` : ''}
-                    {fest.dateLabel}
-                  </span>
+            {festivals.map((fest) => {
+              const isLive = fest.isVisible !== false;
+              return (
+                <div
+                  key={fest.id}
+                  className={`admin-event-row ${!isLive ? 'is-switched-off' : ''}`}
+                >
+                  <div>
+                    <strong>
+                      {fest.title}{' '}
+                      {!isLive && <em className="festival-off-tag">Switched Off</em>}
+                    </strong>
+                    <span>
+                      {fest.category ? `${fest.category} • ` : ''}
+                      {fest.dateLabel}
+                      {fest.endDate ? ` • Ends ${fest.endDate}` : ''}
+                    </span>
+                  </div>
+                  <div className="admin-row-btns">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isLive ? 'btn-outline' : 'btn-primary'}`}
+                      onClick={() => handleToggleFestivalVisibility(fest)}
+                      title={
+                        isLive
+                          ? 'Festival ended? Switch off from website'
+                          : 'Switch back ON on website'
+                      }
+                    >
+                      {isLive ? <EyeOff size={14} /> : <Eye size={14} />}
+                      <span>{isLive ? 'Switch Off' : 'Turn On'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => startEdit(fest)}
+                    >
+                      <Pencil size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-remove-btn"
+                      onClick={() => handleDeleteFestival(fest)}
+                      aria-label="Delete festival"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
                 </div>
-                <div className="admin-row-btns">
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => startEdit(fest)}
-                  >
-                    <Pencil size={14} /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-remove-btn"
-                    onClick={() => handleDeleteFestival(fest)}
-                    aria-label="Delete festival"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

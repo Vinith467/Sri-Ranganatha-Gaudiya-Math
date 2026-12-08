@@ -1,4 +1,4 @@
-import { inferWaypointType } from './routeHelpers';
+import { getWaypointDay, inferWaypointType } from './routeHelpers';
 
 export function escapeHtml(text) {
   return String(text ?? '')
@@ -61,21 +61,23 @@ export function buildWalkerPopupHtml(tracker, isSelf) {
 export function buildWaypointMarkerHtml(wp, index, total) {
   const stopType = inferWaypointType(wp, index, total);
   const safeTitle = escapeHtml(wp.name || `Stop ${index + 1}`);
+  const dayNum = getWaypointDay(wp);
+  const dayPrefix = `D${dayNum}`;
 
-  let badgeHtml = String(index + 1);
+  let badgeHtml = `<span>${dayPrefix} • #${index + 1}</span>`;
   let roleClass = 'is-stop';
 
   if (stopType === 'start') {
-    badgeHtml = `${FLAG_SVG} <span>START</span>`;
+    badgeHtml = `${FLAG_SVG} <span>${dayPrefix} START</span>`;
     roleClass = 'is-start';
   } else if (stopType === 'end') {
-    badgeHtml = `${FLAG_SVG} <span>GOAL</span>`;
+    badgeHtml = `${FLAG_SVG} <span>${dayPrefix} END</span>`;
     roleClass = 'is-end';
   } else if (stopType === 'food') {
-    badgeHtml = `${FOOD_SVG} <span>FOOD</span>`;
+    badgeHtml = `${FOOD_SVG} <span>${dayPrefix} LUNCH</span>`;
     roleClass = 'is-food';
   } else if (stopType === 'stay') {
-    badgeHtml = `${STAY_SVG} <span>STAY</span>`;
+    badgeHtml = `${STAY_SVG} <span>${dayPrefix} HALT</span>`;
     roleClass = 'is-stay';
   }
 
@@ -89,17 +91,18 @@ export function buildWaypointMarkerHtml(wp, index, total) {
 
 export function buildWaypointPopupHtml(wp, index, total, editable = false) {
   const stopType = inferWaypointType(wp, index, total);
+  const dayNum = getWaypointDay(wp);
   const typeLabel =
     stopType === 'start'
-      ? 'Starting Point'
+      ? 'Start Point'
       : stopType === 'end'
-        ? 'Final Destination'
+        ? 'End Point'
         : stopType === 'food'
-          ? 'Food / Prasadam Point'
+          ? 'Lunch Point'
           : stopType === 'stay'
-            ? 'Night Stay Point'
+            ? 'Halting Point'
             : `Checkpoint #${index + 1}`;
-  return `<strong>${escapeHtml(wp.name || `Stop ${index + 1}`)}</strong><br/><small>${typeLabel}</small>${
+  return `<strong>${escapeHtml(wp.name || `Stop ${index + 1}`)}</strong><br/><small>Day ${dayNum} • ${typeLabel}</small>${
     wp.note ? `<div style="margin-top:4px;font-size:12px;">${escapeHtml(wp.note)}</div>` : ''
   }${editable ? '<div style="margin-top:4px;font-size:11px;color:#666;">Drag pin to adjust spot</div>' : ''}`;
 }

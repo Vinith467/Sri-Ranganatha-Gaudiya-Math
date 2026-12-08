@@ -24,6 +24,19 @@ function isEkadashiFestival(event) {
   return combined.includes('ekadashi') || combined.includes('ಏಕಾದಶಿ');
 }
 
+function isFestivalLiveOnSite(event) {
+  if (!event || event.isVisible === false) return false;
+  const endDateStr = String(event.endDate || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
+    const now = new Date();
+    const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    if (todayYmd > endDateStr) return false;
+  }
+  return true;
+}
+
 function getFestivalShareUrl(eventId, lang) {
   const origin =
     typeof window !== 'undefined' && window.location?.origin
@@ -117,8 +130,13 @@ export function FestivalsSection({ events }) {
     }
   };
 
+  const activeSourceEvents = useMemo(
+    () => (events || []).filter(isFestivalLiveOnSite),
+    [events]
+  );
+
   const localizedEvents = useMemo(() => {
-    return events.map((item) => {
+    return activeSourceEvents.map((item) => {
       const kn = lang === 'kn' ? FESTIVALS_TRANSLATIONS_KN[item.id] : null;
       return {
         ...item,
@@ -139,12 +157,12 @@ export function FestivalsSection({ events }) {
             : item.description,
       };
     });
-  }, [events, lang]);
+  }, [activeSourceEvents, lang]);
 
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(events.map((e) => e.category).filter(Boolean)));
+    const unique = Array.from(new Set(activeSourceEvents.map((e) => e.category).filter(Boolean)));
     return ['All', ...unique];
-  }, [events]);
+  }, [activeSourceEvents]);
 
   const activeCategory = categories.includes(selectedCategory) ? selectedCategory : 'All';
 
@@ -185,6 +203,11 @@ export function FestivalsSection({ events }) {
           ))}
         </div>
 
+        {filteredEvents.length === 0 ? (
+          <div className="empty-events-box" style={{ textAlign: 'center' }}>
+            <p>{t.noActiveFestivals}</p>
+          </div>
+        ) : (
         <div className="events-grid">
           {filteredEvents.map((event) => {
             const showReadMore = hasLongDescription(event.displayDescription);
@@ -267,6 +290,7 @@ export function FestivalsSection({ events }) {
             );
           })}
         </div>
+        )}
       </div>
     </section>
   );

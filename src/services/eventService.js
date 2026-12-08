@@ -49,9 +49,12 @@ export async function fetchAllMathEvents() {
 
 function sortFestivalList(list = []) {
   return [...list].sort((a, b) => {
+    const activeA = a.isVisible !== false ? 1 : 0;
+    const activeB = b.isVisible !== false ? 1 : 0;
+    if (activeB !== activeA) return activeB - activeA;
     const tA = a.createdAt?.toMillis?.() ?? a.createdAtMs ?? 0;
     const tB = b.createdAt?.toMillis?.() ?? b.createdAtMs ?? 0;
-    return tA - tB;
+    return tB - tA;
   });
 }
 
@@ -70,6 +73,8 @@ export async function createFestivalEvent(festivalPayload) {
   }
   const ref = await addDoc(collection(db, 'events'), {
     ...festivalPayload,
+    isVisible: festivalPayload.isVisible !== false,
+    endDate: String(festivalPayload.endDate || '').trim(),
     entryType: 'festival',
     createdAtMs: Date.now(),
     createdAt: serverTimestamp(),
@@ -256,7 +261,14 @@ export async function deleteEventSponsor(eventId, sponsorId) {
  */
 export async function saveEventRoute(
   eventId,
-  { routeEnabled = true, routeName = '', routeWaypoints = [], routePath = [], routeDistanceKm = 0 }
+  {
+    routeEnabled = true,
+    routeName = '',
+    routeTotalDays = 1,
+    routeWaypoints = [],
+    routePath = [],
+    routeDistanceKm = 0,
+  }
 ) {
   if (!isFirebaseConfigured || !db) {
     throw new Error('Firebase is not configured.');
@@ -265,6 +277,7 @@ export async function saveEventRoute(
     id: w.id || `wp_${idx + 1}`,
     name: String(w.name || `Stop ${idx + 1}`).trim(),
     stopType: w.stopType || (idx === 0 ? 'start' : 'checkpoint'),
+    dayNumber: Math.max(1, parseInt(w.dayNumber, 10) || 1),
     note: String(w.note || '').trim(),
     lat: Number(w.lat),
     lng: Number(w.lng),
@@ -273,9 +286,15 @@ export async function saveEventRoute(
     lat: Number(p.lat),
     lng: Number(p.lng),
   }));
+  const computedDays = Math.max(
+    1,
+    Number(routeTotalDays) || 1,
+    ...cleanWaypoints.map((w) => w.dayNumber || 1)
+  );
   const payload = {
     routeEnabled: Boolean(routeEnabled),
     routeName: String(routeName || '').trim(),
+    routeTotalDays: computedDays,
     routeWaypoints: cleanWaypoints,
     routePath: cleanPath,
     routeDistanceKm: Number(routeDistanceKm) || 0,

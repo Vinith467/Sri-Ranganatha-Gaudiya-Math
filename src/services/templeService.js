@@ -74,9 +74,12 @@ export async function fetchLandingPageData() {
     const firestoreFestivals = allEventDocs
       .filter((evt) => evt.entryType === 'festival')
       .sort((a, b) => {
+        const activeA = a.isVisible !== false ? 1 : 0;
+        const activeB = b.isVisible !== false ? 1 : 0;
+        if (activeB !== activeA) return activeB - activeA;
         const tA = a.createdAt?.toMillis?.() ?? a.createdAtMs ?? 0;
         const tB = b.createdAt?.toMillis?.() ?? b.createdAtMs ?? 0;
-        return tA - tB;
+        return tB - tA;
       });
 
     const mathEvents =
