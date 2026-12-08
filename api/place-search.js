@@ -134,6 +134,31 @@ async function queryPhoton(q, biasLat, biasLng) {
   return out;
 }
 
+async function queryArcGis(q, biasLat, biasLng) {
+  const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(
+    q
+  )}&countryCode=IND&location=${biasLng},${biasLat}&outFields=PlaceName,Place_addr,Type&maxLocations=6&f=json`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return [];
+  const json = await res.json();
+  const candidates = Array.isArray(json?.candidates) ? json.candidates : [];
+  return candidates
+    .filter((c) => Number.isFinite(Number(c?.location?.y)) && Number.isFinite(Number(c?.location?.x)))
+    .map((c, idx) => {
+      const placeName = String(c.attributes?.PlaceName || '').trim();
+      const addr = String(c.attributes?.Place_addr || c.address || '').trim();
+      const shortName = placeName || addr.split(',')[0].trim() || q;
+      const fullLabel = placeName && addr && !addr.startsWith(placeName) ? `${placeName}, ${addr}` : addr || shortName;
+      return {
+        placeId: `arc_${idx}_${Number(c.location.y).toFixed(4)}`,
+        shortName,
+        label: fullLabel,
+        lat: Number(Number(c.location.y).toFixed(5)),
+        lng: Number(Number(c.location.x).toFixed(5)),
+      };
+    });
+}
+
 async function queryNominatim(q) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=in&addressdetails=1&q=${encodeURIComponent(
     q
@@ -217,10 +242,12 @@ export default async function handler(req, res) {
 
   for (const variant of variants) {
     try {
-      const [phResults, nmResults] = await Promise.all([
+      const [arcResults, phResults, nmResults] = await Promise.all([
+        queryArcGis(variant, biasLat, biasLng).catch(() => []),
         queryPhoton(variant, biasLat, biasLng).catch(() => []),
         collected.length < 4 ? queryNominatim(variant).catch(() => []) : Promise.resolve([]),
       ]);
+      addAll(arcResults);
       addAll(phResults);
       addAll(nmResults);
       if (collected.length >= 6) break;

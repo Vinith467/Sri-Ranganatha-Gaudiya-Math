@@ -5191,3 +5191,20 @@ img {
 .leaflet-tile-pane img {
   outline: 1px solid transparent;
 }
+
+.maplibregl-marker.padayatra-stop-icon,
+.maplibregl-marker.padayatra-human-icon {
+  cursor: pointer;
+}
+
+.maplibregl-popup-content {
+  border-radius: 10px !important;
+  padding: 0.65rem 0.85rem !important;
+  font-family: var(--font-sans) !important;
+  box-shadow: 0 8px 24px rgba(35, 18, 16, 0.22) !important;
+}
+
+.maplibregl-ctrl-top-left {
+  top: 6px;
+  left: 6px;
+}

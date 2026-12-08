@@ -226,6 +226,37 @@ export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
 
   for (const variant of subQueries) {
     try {
+      const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(
+        variant
+      )}&countryCode=IND&location=${biasLng},${biasLat}&outFields=PlaceName,Place_addr&maxLocations=6&f=json`;
+      const arcRes = await fetch(arcUrl, { headers: { Accept: 'application/json' } });
+      if (arcRes.ok) {
+        const arcJson = await arcRes.json();
+        const cands = Array.isArray(arcJson?.candidates) ? arcJson.candidates : [];
+        for (const c of cands) {
+          const lat = Number(c?.location?.y);
+          const lng = Number(c?.location?.x);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+          const placeName = String(c.attributes?.PlaceName || '').trim();
+          const addr = String(c.attributes?.Place_addr || c.address || '').trim();
+          const shortName = placeName || addr.split(',')[0].trim() || variant;
+          const label =
+            placeName && addr && !addr.startsWith(placeName)
+              ? `${placeName}, ${addr}`
+              : addr || shortName;
+          pushUnique({
+            placeId: `arc_${results.length}_${lat.toFixed(4)}`,
+            shortName,
+            label,
+            lat: Number(lat.toFixed(5)),
+            lng: Number(lng.toFixed(5)),
+          });
+        }
+      }
+    } catch {
+      // Continue
+    }
+    try {
       const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
         variant
       )}&lat=${biasLat}&lon=${biasLng}&limit=8&lang=en`;

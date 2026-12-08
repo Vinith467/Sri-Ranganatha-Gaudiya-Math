@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { isGoogleMapsConfigured } from '../lib/googleMaps';
+import { FreeVectorRouteMap } from './FreeVectorRouteMap';
 import { GoogleRouteMap } from './GoogleRouteMap';
-import { LeafletRouteMap } from './LeafletRouteMap';
 
 /**
- * Uses genuine Google Maps when VITE_GOOGLE_MAPS_API_KEY is configured,
- * and falls back seamlessly to Leaflet + Esri if the key is missing or fails.
+ * Uses free crisp OpenFreeMap vector maps by default (zero billing/API keys needed),
+ * or switches automatically to Google Maps if VITE_GOOGLE_MAPS_API_KEY is configured.
  */
 export function RouteMapView(props) {
   const [googleFailed, setGoogleFailed] = useState(false);
@@ -14,5 +14,5 @@ export function RouteMapView(props) {
     return <GoogleRouteMap {...props} onLoadError={() => setGoogleFailed(true)} />;
   }
 
-  return <LeafletRouteMap {...props} />;
+  return <FreeVectorRouteMap {...props} />;
 }

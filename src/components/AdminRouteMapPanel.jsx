@@ -442,7 +442,7 @@ function AdminRouteMapEditor({
           <span className="excel-row-count">
             {googleActive
               ? 'Official Google Maps & Google Places active — type any temple, hall, or landmark.'
-              : 'Fallback map active (to enable official Google Maps + Places search, add VITE_GOOGLE_MAPS_API_KEY in Vercel).'}
+              : 'Type any temple, choultry, or area name, paste a Google Maps link, or click anywhere on the map.'}
           </span>
           <span className="excel-row-count">
             <span className="route-sync-pill">{autoSyncLabel}</span> • Stops:{' '}
