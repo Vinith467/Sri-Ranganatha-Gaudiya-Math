@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Coffee,
   Flag,
   LocateFixed,
   Lock,
@@ -45,6 +46,7 @@ import { RouteMapView } from './RouteMapView';
 const STOP_TYPE_OPTIONS = [
   { value: 'start', label: 'Start', icon: Flag },
   { value: 'checkpoint', label: 'Checkpoint', icon: MapPin },
+  { value: 'breakfast', label: 'Breakfast Point', icon: Coffee },
   { value: 'food', label: 'Lunch Point', icon: Utensils },
   { value: 'stay', label: 'Halting Point', icon: Moon },
   { value: 'end', label: 'End', icon: Flag },
@@ -248,6 +250,7 @@ function AdminRouteMapEditor({
 
   const defaultStopNameForType = (type, count, dayNum = activeDay) => {
     if (type === 'start') return `Day ${dayNum} Start`;
+    if (type === 'breakfast') return `Day ${dayNum} Breakfast Point`;
     if (type === 'food') return `Day ${dayNum} Lunch Point`;
     if (type === 'stay') return `Day ${dayNum} Halting Point`;
     if (type === 'end') return `Day ${dayNum} End`;
@@ -727,8 +730,9 @@ function AdminRouteMapEditor({
 
               {waypoints.length === 0 ? (
                 <p className="muted-hint">
-                  No stops added yet. Choose Day 1 (or + Add Day), pick Start / Checkpoint / Lunch
-                  Point / Halting Point / End, and search or click on the map.
+                  No stops added yet. Choose Day 1 (or + Add Day), pick Start / Checkpoint /
+                  Breakfast Point / Lunch Point / Halting Point / End, and search or click on the
+                  map.
                 </p>
               ) : (
                 <>
@@ -767,11 +771,13 @@ function AdminRouteMapEditor({
                                 ? 'S'
                                 : resolvedType === 'end'
                                   ? 'E'
-                                  : resolvedType === 'food'
-                                    ? 'L'
-                                    : resolvedType === 'stay'
-                                      ? 'H'
-                                      : idx + 1}
+                                  : resolvedType === 'breakfast'
+                                    ? 'B'
+                                    : resolvedType === 'food'
+                                      ? 'L'
+                                      : resolvedType === 'stay'
+                                        ? 'H'
+                                        : idx + 1}
                             </span>
                             <input
                               type="text"
@@ -855,11 +861,13 @@ function AdminRouteMapEditor({
                               value={wp.note || ''}
                               onChange={(e) => updateWaypointField(idx, 'note', e.target.value)}
                               placeholder={
-                                resolvedType === 'food'
-                                  ? 'Lunch timing / Prasadam note...'
-                                  : resolvedType === 'stay'
-                                    ? 'Halting place / Night stay note...'
-                                    : 'Optional timing or note...'
+                                resolvedType === 'breakfast'
+                                  ? 'Breakfast timing / Prasadam note...'
+                                  : resolvedType === 'food'
+                                    ? 'Lunch timing / Prasadam note...'
+                                    : resolvedType === 'stay'
+                                      ? 'Halting place / Night stay note...'
+                                      : 'Optional timing or note...'
                               }
                             />
                           </div>

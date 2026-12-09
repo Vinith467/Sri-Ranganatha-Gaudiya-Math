@@ -303,7 +303,7 @@ export function FreeVectorRouteMap({
       el.style.zIndex =
         stopType === 'start' || stopType === 'end'
           ? '12'
-          : stopType === 'food' || stopType === 'stay'
+          : stopType === 'food' || stopType === 'stay' || stopType === 'breakfast'
             ? '10'
             : '8';
       el.innerHTML = buildWaypointMarkerHtml(wp, idx, validStops.length);

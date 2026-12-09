@@ -122,7 +122,8 @@ export const UI_TRANSLATIONS = {
       noActiveWalkers:
         'No one is sharing live GPS right now. Enter your name above and tap Allow Location to appear on the map!',
       youTag: 'You',
-      routeStopsTitle: 'Day-Wise Route Stops, Lunch & Halting Points',
+      routeStopsTitle: 'Day-Wise Route Stops, Breakfast, Lunch & Halting Points',
+      breakfastPointLabel: 'Breakfast Point',
       foodPointLabel: 'Lunch Point',
       nightStayLabel: 'Halting Point',
       checkpointLabel: 'Checkpoint',
@@ -266,7 +267,8 @@ export const UI_TRANSLATIONS = {
       noActiveWalkers:
         'ಸದ್ಯ ಯಾರೂ ನೇರ ಸ್ಥಳ ಹಂಚಿಕೊಳ್ಳುತ್ತಿಲ್ಲ. ಮೇಲೆ ನಿಮ್ಮ ಹೆಸರು ನಮೂದಿಸಿ ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ!',
       youTag: 'ನೀವು',
-      routeStopsTitle: 'ದಿನವಾರು ನಿಲ್ದಾಣಗಳು, ಭೋಜನ ಮತ್ತು ತಂಗುದಾಣಗಳು',
+      routeStopsTitle: 'ದಿನವಾರು ನಿಲ್ದಾಣಗಳು, ಉಪಹಾರ, ಭೋಜನ ಮತ್ತು ತಂಗುದಾಣಗಳು',
+      breakfastPointLabel: 'ಬೆಳಗಿನ ಉಪಹಾರ',
       foodPointLabel: 'ಮಧ್ಯಾಹ್ನ ಭೋಜನ ಸ್ಥಳ',
       nightStayLabel: 'ತಂಗುದಾಣ (Halting)',
       checkpointLabel: 'ನಿಲ್ದಾಣ',

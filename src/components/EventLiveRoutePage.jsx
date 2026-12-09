@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Coffee,
   Flag,
   Footprints,
   Languages,
@@ -431,6 +432,9 @@ export function EventLiveRoutePage({ event, onBack }) {
                 <span className="legend-chip is-checkpoint">
                   <MapPin size={12} /> {t.checkpointLabel}
                 </span>
+                <span className="legend-chip is-breakfast">
+                  <Coffee size={12} /> {t.breakfastPointLabel}
+                </span>
                 <span className="legend-chip is-food">
                   <Utensils size={12} /> {t.foodPointLabel}
                 </span>
@@ -546,6 +550,8 @@ export function EventLiveRoutePage({ event, onBack }) {
                                 'S'
                               ) : stopType === 'end' ? (
                                 'E'
+                              ) : stopType === 'breakfast' ? (
+                                <Coffee size={12} />
                               ) : stopType === 'food' ? (
                                 <Utensils size={12} />
                               ) : stopType === 'stay' ? (
@@ -560,6 +566,11 @@ export function EventLiveRoutePage({ event, onBack }) {
                                   <em className="stop-mini-tag is-day">Day {day}</em>
                                 )}
                                 <span>{wp.name}</span>
+                                {stopType === 'breakfast' && (
+                                  <em className="stop-mini-tag is-breakfast">
+                                    {t.breakfastPointLabel}
+                                  </em>
+                                )}
                                 {stopType === 'food' && (
                                   <em className="stop-mini-tag is-food">{t.foodPointLabel}</em>
                                 )}

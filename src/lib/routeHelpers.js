@@ -103,6 +103,7 @@ export async function fetchRoadRouteGeometry(waypoints = []) {
 export const STOP_TYPE_META = {
   start: { label: 'Start', short: 'START' },
   checkpoint: { label: 'Checkpoint', short: 'STOP' },
+  breakfast: { label: 'Breakfast Point', short: 'BFAST' },
   food: { label: 'Lunch Point', short: 'LUNCH' },
   stay: { label: 'Halting Point', short: 'HALT' },
   end: { label: 'End', short: 'END' },

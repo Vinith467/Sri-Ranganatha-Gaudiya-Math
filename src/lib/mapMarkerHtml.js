@@ -9,6 +9,8 @@ export function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
+const BREAKFAST_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>';
 const FOOD_SVG =
   '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
 const STAY_SVG =
@@ -73,6 +75,9 @@ export function buildWaypointMarkerHtml(wp, index, total) {
   } else if (stopType === 'end') {
     badgeHtml = `${FLAG_SVG} <span>${dayPrefix} END</span>`;
     roleClass = 'is-end';
+  } else if (stopType === 'breakfast') {
+    badgeHtml = `${BREAKFAST_SVG} <span>${dayPrefix} BFAST</span>`;
+    roleClass = 'is-breakfast';
   } else if (stopType === 'food') {
     badgeHtml = `${FOOD_SVG} <span>${dayPrefix} LUNCH</span>`;
     roleClass = 'is-food';
@@ -97,8 +102,10 @@ export function buildWaypointPopupHtml(wp, index, total, draggablePins = false) 
       ? 'Start Point'
       : stopType === 'end'
         ? 'End Point'
-        : stopType === 'food'
-          ? 'Lunch Point'
+        : stopType === 'breakfast'
+          ? 'Breakfast Point'
+          : stopType === 'food'
+            ? 'Lunch Point'
           : stopType === 'stay'
             ? 'Halting Point'
             : `Checkpoint #${index + 1}`;

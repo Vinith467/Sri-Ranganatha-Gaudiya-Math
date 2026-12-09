@@ -294,7 +294,7 @@ export function GoogleRouteMap({
         zIndex:
           stopType === 'start' || stopType === 'end'
             ? 340
-            : stopType === 'food' || stopType === 'stay'
+            : stopType === 'food' || stopType === 'stay' || stopType === 'breakfast'
               ? 280
               : 200,
         onClick: (ov) => {

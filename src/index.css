@@ -5375,3 +5375,31 @@ img {
   background: #dcfce7;
   color: #166534;
 }
+
+.stop-type-pill.type-breakfast.is-active,
+.route-stop-wrap.is-breakfast .route-stop-pin,
+.route-wp-badge.is-breakfast {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #fff;
+}
+
+.route-stop-wrap.is-breakfast .route-stop-pin {
+  border-color: #fff;
+}
+
+.route-wp-type-select.is-breakfast {
+  border-color: rgba(15, 118, 110, 0.45);
+  color: #0f766e;
+}
+
+.legend-chip.is-breakfast {
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid rgba(15, 118, 110, 0.28);
+}
+
+.stop-mini-tag.is-breakfast {
+  background: #ccfbf1;
+  color: #0f766e;
+}
