@@ -181,13 +181,82 @@ async function queryNominatim(q) {
   }));
 }
 
+async function reverseArcGis(lat, lng) {
+  const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return null;
+  const json = await res.json();
+  const a = json?.address;
+  if (!a) return null;
+  const bestName =
+    a.PlaceName ||
+    a.Address ||
+    a.ShortLabel ||
+    a.Neighborhood ||
+    a.District ||
+    a.City ||
+    '';
+  const subParts = [bestName, a.District || a.Neighborhood, a.City || a.MetroArea]
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i);
+  if (!bestName) return null;
+  return {
+    shortName: String(bestName).trim(),
+    label: subParts.join(', ') || String(a.Match_addr || bestName).trim(),
+    lat: Number(lat.toFixed(5)),
+    lng: Number(lng.toFixed(5)),
+  };
+}
+
+async function reverseNominatim(lat, lng) {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=17&addressdetails=1`;
+  const res = await fetch(url, {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'SriRanganathaGaudiyaMuttApp/1.0 (https://www.srgmutt.com)',
+    },
+  });
+  if (!res.ok) return null;
+  const json = await res.json();
+  const a = json?.address || {};
+  const bestName =
+    json?.name ||
+    a.amenity ||
+    a.road ||
+    a.suburb ||
+    a.village ||
+    a.town ||
+    a.city ||
+    String(json?.display_name || '').split(',')[0];
+  if (!bestName) return null;
+  return {
+    shortName: String(bestName).trim(),
+    label: json?.display_name || String(bestName).trim(),
+    lat: Number(lat.toFixed(5)),
+    lng: Number(lng.toFixed(5)),
+  };
+}
+
 export default async function handler(req, res) {
   const rawQuery = String(req.query?.q || '').trim();
+  const isReverse = String(req.query?.reverse || '') === '1';
   const biasLat = Number.isFinite(Number(req.query?.lat)) ? Number(req.query.lat) : 13.25;
   const biasLng = Number.isFinite(Number(req.query?.lng)) ? Number(req.query.lng) : 78.35;
 
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+
+  if (isReverse && Number.isFinite(Number(req.query?.lat)) && Number.isFinite(Number(req.query?.lng))) {
+    const rLat = Number(req.query.lat);
+    const rLng = Number(req.query.lng);
+    try {
+      const hit = (await reverseNominatim(rLat, rLng)) || (await reverseArcGis(rLat, rLng));
+      res.status(200).json({ place: hit || null });
+    } catch {
+      res.status(200).json({ place: null });
+    }
+    return;
+  }
 
   if (rawQuery.length < 2) {
     res.status(200).json({ results: [] });

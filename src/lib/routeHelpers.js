@@ -342,6 +342,50 @@ export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
 }
 
 /**
+ * Resolves coordinates { lat, lng } to the real nearest place/road name
+ * when an admin drops or moves a pin on the map.
+ */
+export async function reverseGeocodeCoords(lat, lng) {
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  if (!Number.isFinite(numLat) || !Number.isFinite(numLng)) return null;
+
+  try {
+    const apiRes = await fetch(`/api/place-search?reverse=1&lat=${numLat}&lng=${numLng}`);
+    const ct = apiRes.headers.get('content-type') || '';
+    if (apiRes.ok && ct.includes('application/json')) {
+      const data = await apiRes.json();
+      if (data?.place?.shortName) return data.place;
+    }
+  } catch {
+    // Fallback to direct client reverse lookup
+  }
+
+  try {
+    const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${numLng},${numLat}&f=json`;
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const json = await res.json();
+      const a = json?.address;
+      const shortName =
+        a?.PlaceName || a?.Address || a?.ShortLabel || a?.Neighborhood || a?.District || a?.City;
+      if (shortName) {
+        return {
+          shortName: String(shortName).trim(),
+          label: a?.Match_addr || String(shortName).trim(),
+          lat: Number(numLat.toFixed(5)),
+          lng: Number(numLng.toFixed(5)),
+        };
+      }
+    }
+  } catch {
+    // Ignore
+  }
+
+  return null;
+}
+
+/**
  * Computes progress percentage & remaining km along the configured route path
  * using closest-point-on-segment projection for accurate distance along highways/paths.
  */

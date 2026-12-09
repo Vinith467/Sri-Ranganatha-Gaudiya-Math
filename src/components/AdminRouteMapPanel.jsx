@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Flag,
   LocateFixed,
+  Lock,
   MapPin,
   Moon,
   Navigation,
@@ -12,6 +13,7 @@ import {
   Save,
   Search,
   Trash2,
+  Unlock,
   Users,
   Utensils,
 } from 'lucide-react';
@@ -30,6 +32,7 @@ import {
   getWaypointDay,
   inferWaypointType,
   parseCoordsOrMapsUrl,
+  reverseGeocodeCoords,
   searchPlacesAutocomplete,
 } from '../lib/routeHelpers';
 import {
@@ -94,6 +97,7 @@ function AdminRouteMapEditor({
   );
   const [activeDay, setActiveDay] = useState(1);
   const [dayListFilter, setDayListFilter] = useState('all');
+  const [pinsLocked, setPinsLocked] = useState(true);
   const [saving, setSaving] = useState(false);
   const [calculatingPath, setCalculatingPath] = useState(false);
   const [autoSyncLabel, setAutoSyncLabel] = useState('Synced live');
@@ -249,11 +253,19 @@ function AdminRouteMapEditor({
     return `Day ${dayNum} Checkpoint ${count}`;
   };
 
-  const handleAddWaypoint = async ({ name, lat, lng, stopType, dayNumber }) => {
+  const handleAddWaypoint = async ({
+    name,
+    lat,
+    lng,
+    stopType,
+    dayNumber,
+    autoResolveName = false,
+  }) => {
     const typeToUse = stopType || nextStopType;
     const dayToUse = Math.max(1, parseInt(dayNumber ?? activeDay, 10) || 1);
+    const stopId = `wp_${Date.now().toString(36)}`;
     const nextStop = {
-      id: `wp_${Date.now().toString(36)}`,
+      id: stopId,
       name: name || defaultStopNameForType(typeToUse, waypoints.length + 1, dayToUse),
       stopType: typeToUse,
       dayNumber: dayToUse,
@@ -271,6 +283,17 @@ function AdminRouteMapEditor({
     }
     if (nextWaypoints.length >= 2) {
       await rebuildRoadPath(nextWaypoints);
+    }
+
+    if (autoResolveName) {
+      reverseGeocodeCoords(lat, lng).then((resolved) => {
+        if (!resolved?.shortName) return;
+        dirtyRef.current = true;
+        setAutoSyncLabel('Saving live...');
+        setWaypoints((prev) =>
+          prev.map((w) => (w.id === stopId ? { ...w, name: resolved.shortName } : w))
+        );
+      });
     }
   };
 
@@ -362,6 +385,9 @@ function AdminRouteMapEditor({
   };
 
   const handleWaypointDrag = async (idx, coords) => {
+    const targetStop = waypoints[idx];
+    if (!targetStop) return;
+    const targetId = targetStop.id;
     const next = waypoints.map((wp, i) =>
       i === idx ? { ...wp, lat: Number(coords.lat), lng: Number(coords.lng) } : wp
     );
@@ -370,6 +396,21 @@ function AdminRouteMapEditor({
     setWaypoints(next);
     if (next.length >= 2) {
       await rebuildRoadPath(next);
+    }
+
+    // Automatically update the stop name to match the new place at the dragged coordinates
+    const resolved = await reverseGeocodeCoords(coords.lat, coords.lng);
+    if (resolved?.shortName) {
+      dirtyRef.current = true;
+      setAutoSyncLabel('Saving live...');
+      setWaypoints((prev) =>
+        prev.map((wp, i) =>
+          (targetId ? wp.id === targetId : i === idx)
+            ? { ...wp, name: resolved.shortName }
+            : wp
+        )
+      );
+      onNotice?.(`Moved stop to "${resolved.shortName}" (${coords.lat}, ${coords.lng}).`);
     }
   };
 
@@ -558,6 +599,19 @@ function AdminRouteMapEditor({
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  className={`stop-type-pill ${pinsLocked ? 'type-lock-on' : 'type-lock-off is-active'}`}
+                  onClick={() => setPinsLocked((prev) => !prev)}
+                  title={
+                    pinsLocked
+                      ? 'Pins are locked so panning never moves them. Click to unlock and drag.'
+                      : 'Pins unlocked — dragging a pin moves it and updates its place name.'
+                  }
+                >
+                  {pinsLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                  <span>{pinsLocked ? 'Pins Locked' : 'Drag Unlocked'}</span>
+                </button>
               </div>
             </div>
 
@@ -602,7 +656,9 @@ function AdminRouteMapEditor({
                   ? 'Searching places...'
                   : placeQuery.trim().length >= 3 && visiblePlaceResults.length === 0
                     ? 'Tip: Paste any Google Maps link (maps.app.goo.gl) or type a shorter area name like Peenya, Hesaraghatta, Tirupati.'
-                    : 'Click on the map to drop a pin anytime, or drag any pin to fine-tune its exact spot.'}
+                    : pinsLocked
+                      ? 'Pins are locked so map panning will never displace them. Click any spot on the map to add a pin.'
+                      : 'Pins unlocked: drag any pin to relocate it (its name updates automatically to the new place).'}
               </p>
             </div>
 
@@ -612,12 +668,14 @@ function AdminRouteMapEditor({
                 routePath={routePath}
                 trackers={liveTrackers}
                 editable
+                draggablePins={!pinsLocked}
                 onMapClick={(coords) =>
                   handleAddWaypoint({
                     name: defaultStopNameForType(nextStopType, waypoints.length + 1),
                     lat: coords.lat,
                     lng: coords.lng,
                     stopType: nextStopType,
+                    autoResolveName: true,
                   })
                 }
                 onWaypointDrag={handleWaypointDrag}

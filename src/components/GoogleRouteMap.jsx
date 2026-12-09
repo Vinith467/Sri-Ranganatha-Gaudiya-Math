@@ -138,6 +138,7 @@ export function GoogleRouteMap({
   trackers = [],
   selfTrackerId = '',
   editable = false,
+  draggablePins = false,
   onMapClick,
   onWaypointDrag,
   focusTarget = null,
@@ -289,7 +290,7 @@ export function GoogleRouteMap({
         lat: Number(wp.lat),
         lng: Number(wp.lng),
         html: buildWaypointMarkerHtml(wp, idx, validStops.length),
-        draggable: editable,
+        draggable: Boolean(draggablePins),
         zIndex:
           stopType === 'start' || stopType === 'end'
             ? 340
@@ -299,7 +300,7 @@ export function GoogleRouteMap({
         onClick: (ov) => {
           if (!infoWindowRef.current) return;
           infoWindowRef.current.setContent(
-            buildWaypointPopupHtml(wp, idx, validStops.length, editable)
+            buildWaypointPopupHtml(wp, idx, validStops.length, draggablePins)
           );
           infoWindowRef.current.setPosition(ov.position);
           infoWindowRef.current.open(map);
@@ -330,7 +331,7 @@ export function GoogleRouteMap({
       }
       fittedLevelRef.current = targetFitLevel;
     }
-  }, [mapReady, waypoints, routePath, editable]);
+  }, [mapReady, waypoints, routePath, draggablePins]);
 
   // Explicit Fit Route trigger
   useEffect(() => {

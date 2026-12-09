@@ -18,17 +18,19 @@ import { inferWaypointType } from '../lib/routeHelpers';
 const STREET_STYLE = {
   version: 8,
   sources: {
-    'esri-street': {
+    'osm-fr': {
       type: 'raster',
       tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+        'https://b.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+        'https://c.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
       ],
       tileSize: 256,
-      maxzoom: 18,
-      attribution: 'Tiles &copy; Esri',
+      maxzoom: 19,
+      attribution: '&copy; OpenStreetMap contributors &copy; OSM France',
     },
   },
-  layers: [{ id: 'esri-street-layer', type: 'raster', source: 'esri-street' }],
+  layers: [{ id: 'osm-fr-layer', type: 'raster', source: 'osm-fr' }],
 };
 
 const SATELLITE_STYLE = {
@@ -68,7 +70,12 @@ const SATELLITE_STYLE = {
 };
 
 function syncRouteLineLayers(map, routePath, waypoints) {
-  if (!map || !map.isStyleLoaded()) return;
+  if (!map) return false;
+  try {
+    if (!map.getStyle()) return false;
+  } catch {
+    return false;
+  }
 
   const sourcePath =
     Array.isArray(routePath) && routePath.length >= 2
@@ -89,46 +96,84 @@ function syncRouteLineLayers(map, routePath, waypoints) {
     },
   };
 
-  const sourceId = 'padayatra-route-src';
-  const existingSource = map.getSource(sourceId);
+  try {
+    const sourceId = 'padayatra-route-src';
+    const existingSource = map.getSource(sourceId);
 
-  if (existingSource) {
-    existingSource.setData(geojsonData);
-  } else {
-    map.addSource(sourceId, {
-      type: 'geojson',
-      data: geojsonData,
-    });
+    if (existingSource) {
+      existingSource.setData(geojsonData);
+    } else {
+      map.addSource(sourceId, {
+        type: 'geojson',
+        data: geojsonData,
+      });
+    }
+
+    if (!map.getLayer('padayatra-route-aura')) {
+      map.addLayer({
+        id: 'padayatra-route-aura',
+        type: 'line',
+        source: sourceId,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#fef3c7',
+          'line-width': 9,
+          'line-opacity': 0.85,
+        },
+      });
+    }
+
+    if (!map.getLayer('padayatra-route-line')) {
+      map.addLayer({
+        id: 'padayatra-route-line',
+        type: 'line',
+        source: sourceId,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#8b1e24',
+          'line-width': 5,
+          'line-opacity': 0.96,
+        },
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function animateMarkerTo(marker, targetLng, targetLat, durationMs = 850) {
+  const current = marker.getLngLat();
+  const startLng = current?.lng;
+  const startLat = current?.lat;
+  if (
+    !Number.isFinite(startLng) ||
+    !Number.isFinite(startLat) ||
+    (Math.abs(startLng - targetLng) < 1e-7 && Math.abs(startLat - targetLat) < 1e-7)
+  ) {
+    marker.setLngLat([targetLng, targetLat]);
+    return;
   }
 
-  if (!map.getLayer('padayatra-route-aura')) {
-    map.addLayer({
-      id: 'padayatra-route-aura',
-      type: 'line',
-      source: sourceId,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: {
-        'line-color': '#e5a93c',
-        'line-width': 8,
-        'line-opacity': 0.48,
-      },
-    });
+  if (marker.__animRaf) {
+    cancelAnimationFrame(marker.__animRaf);
   }
 
-  if (!map.getLayer('padayatra-route-line')) {
-    map.addLayer({
-      id: 'padayatra-route-line',
-      type: 'line',
-      source: sourceId,
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: {
-        'line-color': '#7b1e23',
-        'line-width': 4.5,
-        'line-opacity': 0.94,
-        'line-dasharray': [2.2, 1.4],
-      },
-    });
-  }
+  const startTime = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - startTime) / durationMs);
+    const eased = 1 - Math.pow(1 - t, 3);
+    marker.setLngLat([
+      startLng + (targetLng - startLng) * eased,
+      startLat + (targetLat - startLat) * eased,
+    ]);
+    if (t < 1) {
+      marker.__animRaf = requestAnimationFrame(step);
+    } else {
+      marker.__animRaf = null;
+    }
+  };
+  marker.__animRaf = requestAnimationFrame(step);
 }
 
 export function FreeVectorRouteMap({
@@ -137,6 +182,7 @@ export function FreeVectorRouteMap({
   trackers = [],
   selfTrackerId = '',
   editable = false,
+  draggablePins = false,
   onMapClick,
   onWaypointDrag,
   focusTarget = null,
@@ -181,7 +227,12 @@ export function FreeVectorRouteMap({
 
     map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
 
-    map.on('style.load', () => {
+    map.on('styledata', () => {
+      const { routePath: curPath, waypoints: curWps } = latestRouteRef.current;
+      syncRouteLineLayers(map, curPath, curWps);
+    });
+
+    map.on('load', () => {
       const { routePath: curPath, waypoints: curWps } = latestRouteRef.current;
       syncRouteLineLayers(map, curPath, curWps);
     });
@@ -233,8 +284,10 @@ export function FreeVectorRouteMap({
     const map = mapRef.current;
     if (!map) return;
 
-    if (map.isStyleLoaded()) {
-      syncRouteLineLayers(map, routePath, waypoints);
+    if (!syncRouteLineLayers(map, routePath, waypoints)) {
+      map.once('styledata', () => {
+        syncRouteLineLayers(map, routePath, waypoints);
+      });
     }
 
     stopMarkersRef.current.forEach((m) => m.remove());
@@ -257,19 +310,19 @@ export function FreeVectorRouteMap({
       el.innerHTML = buildWaypointMarkerHtml(wp, idx, validStops.length);
 
       const popup = new Popup({ offset: 18, maxWidth: '240px' }).setHTML(
-        buildWaypointPopupHtml(wp, idx, validStops.length, editable)
+        buildWaypointPopupHtml(wp, idx, validStops.length, draggablePins)
       );
 
       const marker = new Marker({
         element: el,
         anchor: 'center',
-        draggable: Boolean(editable),
+        draggable: Boolean(draggablePins),
       })
         .setLngLat([Number(wp.lng), Number(wp.lat)])
         .setPopup(popup)
         .addTo(map);
 
-      if (editable) {
+      if (draggablePins) {
         marker.on('dragend', () => {
           const pos = marker.getLngLat();
           onWaypointDragRef.current?.(idx, {
@@ -301,7 +354,7 @@ export function FreeVectorRouteMap({
           ? pathCoords
           : validStops.map((w) => [Number(w.lng), Number(w.lat)]);
       if (boundsPts.length === 1) {
-        map.flyTo({ center: boundsPts[0], zoom: 13.5, duration: 500 });
+        map.flyTo({ center: boundsPts[0], zoom: 14, duration: 500 });
       } else if (boundsPts.length >= 2) {
         const bounds = new LngLatBounds(boundsPts[0], boundsPts[0]);
         boundsPts.forEach((pt) => bounds.extend(pt));
@@ -309,7 +362,7 @@ export function FreeVectorRouteMap({
       }
       fittedLevelRef.current = targetFitLevel;
     }
-  }, [waypoints, routePath, editable]);
+  }, [waypoints, routePath, draggablePins]);
 
   // Explicit Fit Route trigger
   useEffect(() => {
@@ -355,20 +408,23 @@ export function FreeVectorRouteMap({
 
       nextIds.add(id);
       const isSelf = Boolean(selfTrackerId && id === selfTrackerId);
-      const html = buildHumanMarkerHtml(tracker, isSelf);
+      const ageMs = tracker.updatedAtMs ? Date.now() - Number(tracker.updatedAtMs) : 0;
+      const isLiveNow = ageMs <= 15 * 60 * 1000;
+      const html = buildHumanMarkerHtml(tracker, isSelf, isLiveNow);
       const popupHtml = buildWalkerPopupHtml(tracker, isSelf);
+      const zIdx = isSelf ? '35' : isLiveNow ? '28' : '15';
 
       const existing = existingMap.get(id);
       if (existing) {
-        existing.setLngLat([lng, lat]);
+        animateMarkerTo(existing, lng, lat, 850);
         const el = existing.getElement();
         el.innerHTML = html;
-        el.style.zIndex = isSelf ? '30' : '22';
+        el.style.zIndex = zIdx;
         existing.getPopup()?.setHTML(popupHtml);
       } else {
         const el = document.createElement('div');
         el.className = `padayatra-human-icon ${isSelf ? 'is-self' : ''}`;
-        el.style.zIndex = isSelf ? '30' : '22';
+        el.style.zIndex = zIdx;
         el.innerHTML = html;
 
         const popup = new Popup({ offset: 26, maxWidth: '240px' }).setHTML(popupHtml);
@@ -382,23 +438,27 @@ export function FreeVectorRouteMap({
 
     for (const [id, marker] of existingMap.entries()) {
       if (!nextIds.has(id)) {
+        if (marker.__animRaf) cancelAnimationFrame(marker.__animRaf);
         marker.remove();
         existingMap.delete(id);
       }
     }
   }, [trackers, selfTrackerId]);
 
-  // Fly to focused stop or participant
+  // Fly or smoothly glide to focused stop or participant (street-level when zoom provided)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusTarget) return;
     const lat = Number(focusTarget.lat);
     const lng = Number(focusTarget.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const desiredZoom = Number.isFinite(Number(focusTarget.zoom))
+      ? Number(focusTarget.zoom)
+      : Math.max(map.getZoom(), 15);
     map.flyTo({
       center: [lng, lat],
-      zoom: Math.max(map.getZoom(), 14),
-      duration: 700,
+      zoom: desiredZoom,
+      duration: 650,
     });
   }, [focusTarget]);
 

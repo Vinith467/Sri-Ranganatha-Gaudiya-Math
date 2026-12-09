@@ -16,7 +16,7 @@ const STAY_SVG =
 const FLAG_SVG =
   '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>';
 
-export function buildHumanMarkerHtml(tracker, isSelf) {
+export function buildHumanMarkerHtml(tracker, isSelf, isLiveNow = true) {
   const safeName = escapeHtml(tracker.name || 'Padayatri');
   const pct = Number.isFinite(Number(tracker.progressPct)) ? `${tracker.progressPct}%` : '';
 
@@ -29,8 +29,8 @@ export function buildHumanMarkerHtml(tracker, isSelf) {
   `;
 
   return `
-    <div class="human-marker-wrap ${isSelf ? 'is-self' : ''}">
-      <div class="human-marker-pulse"></div>
+    <div class="human-marker-wrap ${isSelf ? 'is-self' : ''} ${isLiveNow ? 'is-live-now' : 'is-paused'}">
+      ${isLiveNow ? '<div class="human-marker-pulse"></div>' : ''}
       <div class="human-marker-avatar">${svgBody}</div>
       <div class="human-marker-label">
         <span>${safeName}</span>
@@ -89,7 +89,7 @@ export function buildWaypointMarkerHtml(wp, index, total) {
   `;
 }
 
-export function buildWaypointPopupHtml(wp, index, total, editable = false) {
+export function buildWaypointPopupHtml(wp, index, total, draggablePins = false) {
   const stopType = inferWaypointType(wp, index, total);
   const dayNum = getWaypointDay(wp);
   const typeLabel =
@@ -104,5 +104,5 @@ export function buildWaypointPopupHtml(wp, index, total, editable = false) {
             : `Checkpoint #${index + 1}`;
   return `<strong>${escapeHtml(wp.name || `Stop ${index + 1}`)}</strong><br/><small>Day ${dayNum} • ${typeLabel}</small>${
     wp.note ? `<div style="margin-top:4px;font-size:12px;">${escapeHtml(wp.note)}</div>` : ''
-  }${editable ? '<div style="margin-top:4px;font-size:11px;color:#666;">Drag pin to adjust spot</div>' : ''}`;
+  }${draggablePins ? '<div style="margin-top:4px;font-size:11px;color:#666;">Drag unlocked pin to move (auto-updates place name)</div>' : ''}`;
 }

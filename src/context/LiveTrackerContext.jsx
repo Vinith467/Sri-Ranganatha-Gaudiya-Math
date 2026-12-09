@@ -122,8 +122,8 @@ export function LiveTrackerProvider({ children }) {
           ? haversineDistanceKm({ lat: prev.lat, lng: prev.lng }, { lat, lng })
           : 999;
 
-      // Push when moved >= 3m (after 3s), or every 12s as a live heartbeat, or on forced refresh
-      if (!forcePush && !(movedKm >= 0.003 && elapsed >= 3000) && elapsed < 12000) {
+      // Push immediately on >= 1.5m movement (after 2s), or every 8s heartbeat, or on forced refresh
+      if (!forcePush && !(movedKm >= 0.0015 && elapsed >= 2000) && elapsed < 8000) {
         return;
       }
 
@@ -132,9 +132,7 @@ export function LiveTrackerProvider({ children }) {
         setLastGpsAccuracy(Math.round(Number(pos.coords.accuracy)));
       }
       setLastGpsAtMs(now);
-      if (forcePush) {
-        setLastFixTarget({ lat, lng, ts: now });
-      }
+      setLastFixTarget({ lat, lng, ts: now, zoom: 16 });
 
       const progress = computeRouteProgress(lat, lng, meta.routePath, meta.waypoints);
       const speedKmh =
@@ -225,7 +223,7 @@ export function LiveTrackerProvider({ children }) {
         },
         {
           enableHighAccuracy: true,
-          maximumAge: 2000,
+          maximumAge: 0,
           timeout: 60000,
         }
       );
@@ -244,7 +242,7 @@ export function LiveTrackerProvider({ children }) {
     );
   }, [pushPosition]);
 
-  // Periodic 10-second live GPS heartbeat alongside watchPosition so continuous movement stays fresh
+  // Periodic 5-second live GPS poll alongside watchPosition so even small steps move smoothly like Rapido
   useEffect(() => {
     if (!isSharing || typeof navigator === 'undefined' || !navigator.geolocation) return () => {};
     const timer = setInterval(() => {
@@ -254,9 +252,9 @@ export function LiveTrackerProvider({ children }) {
           pushPosition(pos, false);
         },
         () => {},
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       );
-    }, 10000);
+    }, 5000);
     return () => clearInterval(timer);
   }, [isSharing, pushPosition]);
 

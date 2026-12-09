@@ -65,6 +65,7 @@ export function EventLiveRoutePage({ event, onBack }) {
   const [focusTarget, setFocusTarget] = useState(null);
   const [fitTrigger, setFitTrigger] = useState(0);
   const [selectedDayTab, setSelectedDayTab] = useState('all');
+  const [followSelf, setFollowSelf] = useState(false);
 
   const showJoinPrompt = !isSharing && !dismissedPrompt;
 
@@ -155,6 +156,8 @@ export function EventLiveRoutePage({ event, onBack }) {
 
   const startLiveSharing = (e) => {
     if (e) e.preventDefault();
+    setFollowSelf(true);
+    setFocusTarget(null);
     startSharing({
       eventId: event.id,
       eventTitle: liveEvent.routeName || eventTitle,
@@ -165,6 +168,7 @@ export function EventLiveRoutePage({ event, onBack }) {
   };
 
   const handleStopSharing = async () => {
+    setFollowSelf(false);
     await stopSharing();
   };
 
@@ -172,10 +176,11 @@ export function EventLiveRoutePage({ event, onBack }) {
   const totalDistKm =
     Number(liveEvent.routeDistanceKm) || computeTotalPathKm(routePath.length >= 2 ? routePath : waypoints);
   const effectiveFocusTarget = useMemo(() => {
+    if (followSelf && isSharing && lastFixTarget) return lastFixTarget;
     if (focusTarget) return focusTarget;
     if (lastFixTarget && waypoints.length < 2 && routePath.length < 2) return lastFixTarget;
     return null;
-  }, [focusTarget, lastFixTarget, waypoints.length, routePath.length]);
+  }, [followSelf, isSharing, focusTarget, lastFixTarget, waypoints.length, routePath.length]);
 
   return (
     <div className="reg-page-shell live-route-page">
@@ -390,22 +395,29 @@ export function EventLiveRoutePage({ event, onBack }) {
                   {selfTracker && (
                     <button
                       type="button"
-                      className="map-fit-btn"
-                      onClick={() =>
+                      className={`map-fit-btn ${followSelf ? 'is-following' : ''}`}
+                      onClick={() => {
+                        const nextFollow = !followSelf;
+                        setFollowSelf(nextFollow);
                         setFocusTarget({
                           lat: selfTracker.lat,
                           lng: selfTracker.lng,
+                          zoom: 16,
                           ts: Date.now(),
-                        })
-                      }
+                        });
+                      }}
                     >
-                      <Navigation size={14} /> {t.findMeBtn}
+                      <Navigation size={14} />{' '}
+                      {followSelf ? 'Following Live' : t.findMeBtn}
                     </button>
                   )}
                   <button
                     type="button"
                     className="map-fit-btn"
-                    onClick={() => setFitTrigger((n) => n + 1)}
+                    onClick={() => {
+                      setFollowSelf(false);
+                      setFitTrigger((n) => n + 1);
+                    }}
                   >
                     <LocateFixed size={14} /> {t.fitRouteBtn}
                   </button>
@@ -455,9 +467,15 @@ export function EventLiveRoutePage({ event, onBack }) {
                         <button
                           type="button"
                           className={`live-walker-card ${isSelf ? 'is-self' : ''}`}
-                          onClick={() =>
-                            setFocusTarget({ lat: tr.lat, lng: tr.lng, ts: Date.now() })
-                          }
+                          onClick={() => {
+                            setFollowSelf(isSelf);
+                            setFocusTarget({
+                              lat: tr.lat,
+                              lng: tr.lng,
+                              zoom: 16,
+                              ts: Date.now(),
+                            });
+                          }}
                         >
                           <div className="live-walker-avatar-badge" aria-hidden="true">
                             <Footprints size={16} />
