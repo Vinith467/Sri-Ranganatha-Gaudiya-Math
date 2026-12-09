@@ -65,6 +65,7 @@ export const UI_TRANSLATIONS = {
       festivalShareInvite:
         'Warmly inviting you and your family to join this auspicious celebration at Sri Ranganatha Gaudiya Mutt.',
       readMorePrompt: 'Read full details & timings:',
+      completedBadge: 'Completed',
       noActiveFestivals: 'Upcoming festivals and Ekadashi observances will be announced here soon.',
     },
     sevaSection: {
@@ -208,6 +209,7 @@ export const UI_TRANSLATIONS = {
       festivalShareInvite:
         'ಶ್ರೀ ರಂಗನಾಥ ಗೌಡೀಯ ಮಠದಲ್ಲಿ ನಡೆಯುವ ಈ ಪವಿತ್ರ ಉತ್ಸವದಲ್ಲಿ ತಮ್ಮ ಕುಟುಂಬ ಮತ್ತು ಸ್ನೇಹಿತರೊಂದಿಗೆ ಪಾಲ್ಗೊಳ್ಳಲು ಆದರದ ಆಹ್ವಾನ.',
       readMorePrompt: 'ಸಂಪೂರ್ಣ ವಿವರ ಮತ್ತು ಸಮಯಕ್ಕಾಗಿ:',
+      completedBadge: 'ಪೂರ್ಣಗೊಂಡಿದೆ',
       noActiveFestivals: 'ಮುಂಬರುವ ಉತ್ಸವಗಳು ಮತ್ತು ಏಕಾದಶಿ ವ್ರತಗಳ ವಿವರಗಳನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಪ್ರಕಟಿಸಲಾಗುವುದು.',
     },
     sevaSection: {

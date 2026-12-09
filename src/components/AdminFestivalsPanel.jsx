@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Languages, Pencil, Sparkles, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Eye, Languages, Pencil, Sparkles, Trash2, Upload } from 'lucide-react';
 import { DEFAULT_EVENTS } from '../data/templeContent';
 import { FESTIVALS_TRANSLATIONS_KN } from '../data/translations';
 import { uploadToCloudinary } from '../lib/cloudinary';
@@ -235,8 +235,8 @@ export function AdminFestivalsPanel({
       await onReloadFestivals?.();
       onNotice?.(
         nextVisible
-          ? `"${fest.title}" switched ON and shown on the website.`
-          : `"${fest.title}" switched OFF and hidden from the website.`
+          ? `"${fest.title}" reopened as Active on the website.`
+          : `"${fest.title}" marked Completed ✓ (shown with grey photo & tick on website).`
       );
     } catch (err) {
       onNotice?.(err?.message || 'Could not update festival visibility.');
@@ -410,7 +410,7 @@ export function AdminFestivalsPanel({
             />
           </label>
           <label className="field-group">
-            <span>Auto Switch-Off After Date (Optional)</span>
+            <span>Mark Completed After Date (Optional)</span>
             <input
               type="date"
               value={form.endDate || ''}
@@ -423,7 +423,7 @@ export function AdminFestivalsPanel({
               checked={form.isVisible !== false}
               onChange={(e) => setForm({ ...form, isVisible: e.target.checked })}
             />
-            <span>Show on Public Website (Active)</span>
+            <span>Active Festival (uncheck to mark Completed ✓)</span>
           </label>
         </div>
 
@@ -489,7 +489,7 @@ export function AdminFestivalsPanel({
                   <div>
                     <strong>
                       {fest.title}{' '}
-                      {!isLive && <em className="festival-off-tag">Switched Off</em>}
+                      {!isLive && <em className="festival-off-tag is-completed">✓ Completed</em>}
                     </strong>
                     <span>
                       {fest.category ? `${fest.category} • ` : ''}
@@ -504,12 +504,12 @@ export function AdminFestivalsPanel({
                       onClick={() => handleToggleFestivalVisibility(fest)}
                       title={
                         isLive
-                          ? 'Festival ended? Switch off from website'
-                          : 'Switch back ON on website'
+                          ? 'Mark festival completed (shows grey photo & finish tick)'
+                          : 'Reopen festival as live & colored'
                       }
                     >
-                      {isLive ? <EyeOff size={14} /> : <Eye size={14} />}
-                      <span>{isLive ? 'Switch Off' : 'Turn On'}</span>
+                      {isLive ? <CheckCircle2 size={14} /> : <Eye size={14} />}
+                      <span>{isLive ? 'Mark Completed' : 'Reopen Live'}</span>
                     </button>
                     <button
                       type="button"

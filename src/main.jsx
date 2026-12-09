@@ -4,6 +4,12 @@ import { LanguageProvider } from './context/LanguageContext';
 import './index.css';
 import App from './App.jsx';
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', () => {
+    window.location.reload();
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <LanguageProvider>

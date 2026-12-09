@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -130,13 +131,17 @@ export function FestivalsSection({ events }) {
     }
   };
 
-  const activeSourceEvents = useMemo(
-    () => (events || []).filter(isFestivalLiveOnSite),
-    [events]
-  );
+  const orderedEvents = useMemo(() => {
+    const withStatus = (events || []).map((item) => ({
+      ...item,
+      isCompleted: !isFestivalLiveOnSite(item),
+    }));
+    // Show active/new festivals first, followed by completed festivals (with grey photo & finish tick)
+    return withStatus.sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted));
+  }, [events]);
 
   const localizedEvents = useMemo(() => {
-    return activeSourceEvents.map((item) => {
+    return orderedEvents.map((item) => {
       const kn = lang === 'kn' ? FESTIVALS_TRANSLATIONS_KN[item.id] : null;
       return {
         ...item,
@@ -157,12 +162,12 @@ export function FestivalsSection({ events }) {
             : item.description,
       };
     });
-  }, [activeSourceEvents, lang]);
+  }, [orderedEvents, lang]);
 
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(activeSourceEvents.map((e) => e.category).filter(Boolean)));
+    const unique = Array.from(new Set(orderedEvents.map((e) => e.category).filter(Boolean)));
     return ['All', ...unique];
-  }, [activeSourceEvents]);
+  }, [orderedEvents]);
 
   const activeCategory = categories.includes(selectedCategory) ? selectedCategory : 'All';
 
@@ -218,7 +223,7 @@ export function FestivalsSection({ events }) {
               <article
                 key={event.id}
                 data-festival-id={event.id}
-                className="event-card"
+                className={`event-card ${event.isCompleted ? 'is-completed' : ''}`}
               >
                 <div className="event-media">
                   <CloudinaryImage
@@ -232,6 +237,12 @@ export function FestivalsSection({ events }) {
                     variant={event.id}
                   />
                   <span className="event-badge">{event.displayCategory}</span>
+                  {event.isCompleted && (
+                    <span className="festival-completed-stamp" aria-label={t.completedBadge}>
+                      <CheckCircle2 size={15} />
+                      <span>{t.completedBadge}</span>
+                    </span>
+                  )}
                 </div>
                 <div className="event-body">
                   <h3>{event.displayTitle}</h3>

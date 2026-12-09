@@ -5336,3 +5336,42 @@ img {
   color: #fff;
   border-color: #166534;
 }
+
+.event-card.is-completed {
+  background: #f4f2ee;
+  border-color: #dcd8d0;
+}
+
+.event-card.is-completed .event-image {
+  filter: grayscale(100%) contrast(0.92) brightness(0.92);
+  opacity: 0.82;
+}
+
+.event-card.is-completed .event-badge {
+  background: rgba(71, 85, 105, 0.88);
+}
+
+.festival-completed-stamp {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: #15803d;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+
+.festival-off-tag.is-completed {
+  background: #dcfce7;
+  color: #166534;
+}
