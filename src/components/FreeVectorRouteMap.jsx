@@ -18,19 +18,17 @@ import { inferWaypointType } from '../lib/routeHelpers';
 const STREET_STYLE = {
   version: 8,
   sources: {
-    'osm-fr': {
+    'esri-topo': {
       type: 'raster',
       tiles: [
-        'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
-        'https://b.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
-        'https://c.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 19,
-      attribution: '&copy; OpenStreetMap contributors &copy; OSM France',
+      maxzoom: 17,
+      attribution: 'Tiles &copy; Esri',
     },
   },
-  layers: [{ id: 'osm-fr-layer', type: 'raster', source: 'osm-fr' }],
+  layers: [{ id: 'esri-topo-layer', type: 'raster', source: 'esri-topo' }],
 };
 
 const SATELLITE_STYLE = {
@@ -42,7 +40,7 @@ const SATELLITE_STYLE = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 17,
       attribution: 'Tiles &copy; Esri',
     },
     'esri-transport': {
@@ -51,7 +49,7 @@ const SATELLITE_STYLE = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 17,
     },
     'esri-places': {
       type: 'raster',
@@ -59,7 +57,7 @@ const SATELLITE_STYLE = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 17,
     },
   },
   layers: [
@@ -222,6 +220,7 @@ export function FreeVectorRouteMap({
       style: STREET_STYLE,
       center: [78.35, 13.25], // [lng, lat] Bengaluru -> Tirupati region
       zoom: 7.5,
+      maxZoom: 17.2,
       attributionControl: { compact: true },
     });
 
@@ -453,7 +452,7 @@ export function FreeVectorRouteMap({
     const lng = Number(focusTarget.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     const desiredZoom = Number.isFinite(Number(focusTarget.zoom))
-      ? Number(focusTarget.zoom)
+      ? Math.min(16.5, Number(focusTarget.zoom))
       : Math.max(map.getZoom(), 15);
     map.flyTo({
       center: [lng, lat],

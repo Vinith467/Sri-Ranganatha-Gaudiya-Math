@@ -98,6 +98,7 @@ function AdminRouteMapEditor({
   const [activeDay, setActiveDay] = useState(1);
   const [dayListFilter, setDayListFilter] = useState('all');
   const [pinsLocked, setPinsLocked] = useState(true);
+  const [mapClickToAdd, setMapClickToAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [calculatingPath, setCalculatingPath] = useState(false);
   const [autoSyncLabel, setAutoSyncLabel] = useState('Synced live');
@@ -612,6 +613,15 @@ function AdminRouteMapEditor({
                   {pinsLocked ? <Lock size={13} /> : <Unlock size={13} />}
                   <span>{pinsLocked ? 'Pins Locked' : 'Drag Unlocked'}</span>
                 </button>
+                <button
+                  type="button"
+                  className={`stop-type-pill ${mapClickToAdd ? 'type-lock-off is-active' : ''}`}
+                  onClick={() => setMapClickToAdd((prev) => !prev)}
+                  title="Enable clicking empty map to drop a pin; turn off for safe panning"
+                >
+                  <MapPin size={13} />
+                  <span>{mapClickToAdd ? 'Map Tap Adds Pin: ON' : 'Safe Pan Mode'}</span>
+                </button>
               </div>
             </div>
 
@@ -655,10 +665,10 @@ function AdminRouteMapEditor({
                 {searchingPlaces
                   ? 'Searching places...'
                   : placeQuery.trim().length >= 3 && visiblePlaceResults.length === 0
-                    ? 'Tip: Paste any Google Maps link (maps.app.goo.gl) or type a shorter area name like Peenya, Hesaraghatta, Tirupati.'
-                    : pinsLocked
-                      ? 'Pins are locked so map panning will never displace them. Click any spot on the map to add a pin.'
-                      : 'Pins unlocked: drag any pin to relocate it (its name updates automatically to the new place).'}
+                    ? 'Tip: Paste any Google Maps link (maps.app.goo.gl) or type an area name like Peenya, Hesaraghatta, Tirupati.'
+                    : mapClickToAdd
+                      ? 'Map Tap ON: clicking any spot on the map drops a pin and auto-fills its place name.'
+                      : 'Tip: Search or paste a Google Maps link above to add exact pins (turn on "Safe Pan Mode → Map Tap Adds Pin" only if you want to drop pins by clicking).'}
               </p>
             </div>
 
@@ -667,17 +677,18 @@ function AdminRouteMapEditor({
                 waypoints={waypoints}
                 routePath={routePath}
                 trackers={liveTrackers}
-                editable
+                editable={mapClickToAdd}
                 draggablePins={!pinsLocked}
-                onMapClick={(coords) =>
+                onMapClick={(coords) => {
+                  if (!mapClickToAdd) return;
                   handleAddWaypoint({
                     name: defaultStopNameForType(nextStopType, waypoints.length + 1),
                     lat: coords.lat,
                     lng: coords.lng,
                     stopType: nextStopType,
                     autoResolveName: true,
-                  })
-                }
+                  });
+                }}
                 onWaypointDrag={handleWaypointDrag}
                 focusTarget={focusTarget}
                 fitTrigger={fitTrigger}

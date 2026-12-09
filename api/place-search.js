@@ -2,45 +2,49 @@ function parseCoordsOrUrl(text) {
   const raw = String(text || '').trim();
   if (!raw) return null;
 
-  const atMatch = raw.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
-  if (atMatch) {
-    const lat = Number(atMatch[1]);
-    const lng = Number(atMatch[2]);
-    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-      return {
-        placeId: `gmap_${lat}_${lng}`,
-        shortName: extractPlaceNameFromGoogleUrl(raw) || 'Google Maps Pin',
-        label: `Pinned Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
-        lat,
-        lng,
-      };
-    }
-  }
-
+  // Check exact place pin (!3dLAT!4dLNG) FIRST — in Google Maps URLs, @lat,lng is only the camera viewport!
   const bangMatch = raw.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
   if (bangMatch) {
     const lat = Number(bangMatch[1]);
     const lng = Number(bangMatch[2]);
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const placeTitle = extractPlaceNameFromGoogleUrl(raw) || 'Google Maps Place';
       return {
         placeId: `gmap_${lat}_${lng}`,
-        shortName: extractPlaceNameFromGoogleUrl(raw) || 'Google Maps Pin',
-        label: `Pinned Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        shortName: placeTitle,
+        label: `${placeTitle} (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
         lat,
         lng,
       };
     }
   }
 
-  const pairMatch = raw.match(/(?:^|[?&](?:q|ll)=)\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  const pairMatch = raw.match(/(?:^|[?&](?:q|ll|query|destination)=)\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
   if (pairMatch) {
     const lat = Number(pairMatch[1]);
     const lng = Number(pairMatch[2]);
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const placeTitle = extractPlaceNameFromGoogleUrl(raw) || 'Pinned Location';
       return {
         placeId: `coords_${lat}_${lng}`,
-        shortName: 'Pinned Location',
-        label: `Coordinates (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        shortName: placeTitle,
+        label: `${placeTitle} (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        lat,
+        lng,
+      };
+    }
+  }
+
+  const atMatch = raw.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    const lat = Number(atMatch[1]);
+    const lng = Number(atMatch[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const placeTitle = extractPlaceNameFromGoogleUrl(raw) || 'Google Maps Pin';
+      return {
+        placeId: `gmap_${lat}_${lng}`,
+        shortName: placeTitle,
+        label: `${placeTitle} (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
         lat,
         lng,
       };
@@ -271,7 +275,13 @@ export default async function handler(req, res) {
       return;
     }
     try {
-      const expandRes = await fetch(rawQuery, { redirect: 'follow' });
+      const expandRes = await fetch(rawQuery, {
+        redirect: 'follow',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        },
+      });
       const expanded = parseCoordsOrUrl(expandRes.url);
       if (expanded) {
         res.status(200).json({ results: [expanded] });
@@ -319,11 +329,18 @@ export default async function handler(req, res) {
       addAll(arcResults);
       addAll(phResults);
       addAll(nmResults);
-      if (collected.length >= 6) break;
+      if (collected.length >= 8) break;
     } catch {
       // Try next fallback variant
     }
   }
+
+  // Sort results by proximity to the active route corridor / last stop so local matches appear first
+  collected.sort((a, b) => {
+    const dA = (a.lat - biasLat) ** 2 + (a.lng - biasLng) ** 2;
+    const dB = (b.lat - biasLat) ** 2 + (b.lng - biasLng) ** 2;
+    return dA - dB;
+  });
 
   res.status(200).json({ results: collected.slice(0, 8) });
 }

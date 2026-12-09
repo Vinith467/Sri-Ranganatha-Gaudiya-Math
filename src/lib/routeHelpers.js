@@ -129,36 +129,31 @@ export function inferWaypointType(wp, index, total) {
   return 'checkpoint';
 }
 
+function extractNameFromGmapsUrl(rawText) {
+  const match = String(rawText || '').match(/\/maps\/place\/([^/@?]+)/i);
+  if (!match?.[1]) return '';
+  try {
+    return decodeURIComponent(match[1].replace(/\+/g, ' ')).split(',')[0].trim();
+  } catch {
+    return '';
+  }
+}
+
 export function parseCoordsOrMapsUrl(input) {
   const text = String(input || '').trim();
   if (!text) return null;
 
-  // Match "@lat,lng" in Google Maps URLs
-  const atMatch = text.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
-  if (atMatch) {
-    const lat = Number(atMatch[1]);
-    const lng = Number(atMatch[2]);
-    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-      return {
-        placeId: `coords_${lat}_${lng}`,
-        shortName: 'Map Location',
-        label: `Google Maps Coordinates (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
-        lat,
-        lng,
-      };
-    }
-  }
-
-  // Match "!3dLAT!4dLNG" in Google Maps place URLs
+  // Match "!3dLAT!4dLNG" FIRST — that's the exact pinned place inside Google Maps URLs (@lat,lng is just camera view)
   const bangMatch = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
   if (bangMatch) {
     const lat = Number(bangMatch[1]);
     const lng = Number(bangMatch[2]);
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const placeTitle = extractNameFromGmapsUrl(text) || 'Google Maps Place';
       return {
         placeId: `coords_${lat}_${lng}`,
-        shortName: 'Map Location',
-        label: `Google Maps Place (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        shortName: placeTitle,
+        label: `${placeTitle} (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
         lat,
         lng,
       };
@@ -166,15 +161,33 @@ export function parseCoordsOrMapsUrl(input) {
   }
 
   // Match plain "lat, lng" or "?q=lat,lng"
-  const pairMatch = text.match(/(?:^|[?&]q=)\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  const pairMatch = text.match(/(?:^|[?&](?:q|ll|query|destination)=)\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
   if (pairMatch) {
     const lat = Number(pairMatch[1]);
     const lng = Number(pairMatch[2]);
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const placeTitle = extractNameFromGmapsUrl(text) || 'Pinned Location';
       return {
         placeId: `coords_${lat}_${lng}`,
-        shortName: 'Pinned Location',
-        label: `Coordinates (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        shortName: placeTitle,
+        label: `${placeTitle} (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        lat,
+        lng,
+      };
+    }
+  }
+
+  // Match "@lat,lng" in Google Maps URLs as fallback when !3d!4d isn't present
+  const atMatch = text.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    const lat = Number(atMatch[1]);
+    const lng = Number(atMatch[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const placeTitle = extractNameFromGmapsUrl(text) || 'Map Location';
+      return {
+        placeId: `coords_${lat}_${lng}`,
+        shortName: placeTitle,
+        label: `${placeTitle} (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
         lat,
         lng,
       };
