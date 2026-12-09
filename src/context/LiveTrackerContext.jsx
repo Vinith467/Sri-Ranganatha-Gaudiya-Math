@@ -44,6 +44,8 @@ export function LiveTrackerProvider({ children }) {
   const [gpsError, setGpsError] = useState('');
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [lastFixTarget, setLastFixTarget] = useState(null);
+  const [lastGpsAccuracy, setLastGpsAccuracy] = useState(null);
+  const [lastGpsAtMs, setLastGpsAtMs] = useState(0);
 
   const watchIdRef = useRef(null);
   const wakeLockRef = useRef(null);
@@ -114,16 +116,22 @@ export function LiveTrackerProvider({ children }) {
       const lng = Number(pos.coords.longitude.toFixed(6));
       const now = Date.now();
       const prev = lastPushRef.current;
+      const elapsed = now - prev.time;
       const movedKm =
         prev.lat !== null && prev.lng !== null
           ? haversineDistanceKm({ lat: prev.lat, lng: prev.lng }, { lat, lng })
           : 999;
 
-      if (!forcePush && now - prev.time < 4000 && movedKm < 0.008) {
+      // Push when moved >= 3m (after 3s), or every 12s as a live heartbeat, or on forced refresh
+      if (!forcePush && !(movedKm >= 0.003 && elapsed >= 3000) && elapsed < 12000) {
         return;
       }
 
       lastPushRef.current = { time: now, lat, lng };
+      if (Number.isFinite(Number(pos.coords.accuracy))) {
+        setLastGpsAccuracy(Math.round(Number(pos.coords.accuracy)));
+      }
+      setLastGpsAtMs(now);
       if (forcePush) {
         setLastFixTarget({ lat, lng, ts: now });
       }
@@ -205,20 +213,52 @@ export function LiveTrackerProvider({ children }) {
         },
         (geoErr) => {
           setRequestingGps(false);
-          setIsSharing(false);
-          isSharingRef.current = false;
-          writeStoredActiveShare(null);
-          setGpsError(geoErr?.code === 1 ? 'PERMISSION_DENIED' : 'GEO_UNAVAILABLE');
+          if (geoErr?.code === 1) {
+            setIsSharing(false);
+            isSharingRef.current = false;
+            writeStoredActiveShare(null);
+            setGpsError('PERMISSION_DENIED');
+          } else if (!isSharingRef.current) {
+            // Only surface unavailable error if we haven't acquired any fix yet; keep active sessions alive
+            setGpsError('GEO_UNAVAILABLE');
+          }
         },
         {
           enableHighAccuracy: true,
-          maximumAge: 5000,
-          timeout: 15000,
+          maximumAge: 2000,
+          timeout: 60000,
         }
       );
     },
     [participantName, acquireWakeLock, pushPosition]
   );
+
+  const refreshGpsNow = useCallback(() => {
+    if (!navigator.geolocation || !isSharingRef.current) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        pushPosition(pos, true);
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+    );
+  }, [pushPosition]);
+
+  // Periodic 10-second live GPS heartbeat alongside watchPosition so continuous movement stays fresh
+  useEffect(() => {
+    if (!isSharing || typeof navigator === 'undefined' || !navigator.geolocation) return () => {};
+    const timer = setInterval(() => {
+      if (!isSharingRef.current || document.visibilityState !== 'visible') return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          pushPosition(pos, false);
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [isSharing, pushPosition]);
 
   const stopSharing = useCallback(async () => {
     const prevEventId = activeMetaRef.current.eventId || activeEventId;
@@ -315,6 +355,9 @@ export function LiveTrackerProvider({ children }) {
         acquireWakeLock,
         releaseWakeLock,
         lastFixTarget,
+        lastGpsAccuracy,
+        lastGpsAtMs,
+        refreshGpsNow,
         startSharing,
         stopSharing,
         syncRouteGeometry,

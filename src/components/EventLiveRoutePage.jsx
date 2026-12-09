@@ -49,6 +49,8 @@ export function EventLiveRoutePage({ event, onBack }) {
     acquireWakeLock,
     releaseWakeLock,
     lastFixTarget,
+    lastGpsAccuracy,
+    refreshGpsNow,
     startSharing,
     stopSharing,
     syncRouteGeometry,
@@ -278,9 +280,18 @@ export function EventLiveRoutePage({ event, onBack }) {
                   {selfTracker && routeReady
                     ? ` • ${selfTracker.progressPct || 0}% (${selfTracker.coveredKm || 0}/${totalDistKm || selfTracker.totalKm || 0} km)`
                     : ''}
+                  {lastGpsAccuracy ? ` • GPS ±${lastGpsAccuracy}m` : ''}
                 </span>
               </div>
               <div className="admin-row-btns">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={refreshGpsNow}
+                  title="Force immediate GPS refresh"
+                >
+                  <LocateFixed size={12} /> {t.findMeBtn}
+                </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${wakeLockActive ? 'btn-primary' : 'btn-outline'}`}
