@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,49 +12,69 @@ import {
   Radio,
   Route,
   Square,
+  Sun,
   Users,
   Utensils,
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
+import { useLiveTracker } from '../context/useLiveTracker';
 import { UI_TRANSLATIONS } from '../data/translations';
 import {
-  computeRouteProgress,
+  computeTotalPathKm,
+  enrichTrackersWithProgress,
   formatTrackerAgo,
   getRouteDayNumbers,
-  getStoredTrackerIdentity,
   getWaypointDay,
-  haversineDistanceKm,
   inferWaypointType,
-  saveStoredTrackerName,
 } from '../lib/routeHelpers';
 import {
-  stopLiveTracker,
   subscribeEventDoc,
   subscribeEventLiveTrackers,
-  upsertLiveTracker,
 } from '../services/eventService';
 import { RouteMapView } from './RouteMapView';
 
 export function EventLiveRoutePage({ event, onBack }) {
   const { lang, toggleLang } = useLanguage();
   const t = UI_TRANSLATIONS[lang].routeTracker;
+  const {
+    identity,
+    participantName,
+    setParticipantName,
+    activeEventId,
+    isSharing: contextIsSharing,
+    requestingGps,
+    gpsError: rawGpsError,
+    setGpsError,
+    wakeLockActive,
+    acquireWakeLock,
+    releaseWakeLock,
+    lastFixTarget,
+    startSharing,
+    stopSharing,
+    syncRouteGeometry,
+    tryResumeForEvent,
+  } = useLiveTracker();
+
+  const isSharing = contextIsSharing && activeEventId === event?.id;
 
   const [liveEvent, setLiveEvent] = useState(event);
-  const [trackers, setTrackers] = useState([]);
-  const [identity] = useState(() => getStoredTrackerIdentity());
-  const [participantName, setParticipantName] = useState(() => identity.name);
-  const [showJoinPrompt, setShowJoinPrompt] = useState(true);
-
-  const [isSharing, setIsSharing] = useState(false);
-  const [requestingGps, setRequestingGps] = useState(false);
-  const [gpsError, setGpsError] = useState('');
+  const [rawTrackers, setRawTrackers] = useState([]);
+  const [dismissedPrompt, setDismissedPrompt] = useState(false);
   const [focusTarget, setFocusTarget] = useState(null);
   const [fitTrigger, setFitTrigger] = useState(0);
   const [selectedDayTab, setSelectedDayTab] = useState('all');
 
-  const watchIdRef = useRef(null);
-  const lastPushRef = useRef({ time: 0, lat: null, lng: null });
-  const latestRouteRef = useRef({ routePath: [], waypoints: [] });
+  const showJoinPrompt = !isSharing && !dismissedPrompt;
+
+  const gpsError = useMemo(() => {
+    if (!rawGpsError) return '';
+    if (rawGpsError === 'NAME_REQUIRED') return t.nameRequired;
+    if (rawGpsError === 'GEO_UNSUPPORTED') return t.geoUnsupported;
+    if (rawGpsError === 'PERMISSION_DENIED') return t.permissionDenied;
+    if (rawGpsError === 'GEO_UNAVAILABLE') return t.geoUnavailable;
+    if (rawGpsError === 'LIVE_RULES_DENIED') return t.rulesNotice;
+    return rawGpsError;
+  }, [rawGpsError, t]);
 
   const eventTitle = lang === 'kn' && liveEvent.titleKn ? liveEvent.titleKn : liveEvent.title;
   const waypoints = useMemo(
@@ -67,8 +87,8 @@ export function EventLiveRoutePage({ event, onBack }) {
   );
 
   useEffect(() => {
-    latestRouteRef.current = { routePath, waypoints };
-  }, [routePath, waypoints]);
+    syncRouteGeometry(event?.id, routePath, waypoints);
+  }, [event?.id, routePath, waypoints, syncRouteGeometry]);
 
   // Subscribe to event route updates + all live trackers in real-time
   useEffect(() => {
@@ -78,10 +98,10 @@ export function EventLiveRoutePage({ event, onBack }) {
     });
     const unsubTrackers = subscribeEventLiveTrackers(
       event.id,
-      (rows) => setTrackers(rows),
+      (rows) => setRawTrackers(rows),
       (err) => {
         if (err?.code === 'permission-denied') {
-          setGpsError(t.rulesNotice);
+          setGpsError('LIVE_RULES_DENIED');
         }
       }
     );
@@ -89,16 +109,26 @@ export function EventLiveRoutePage({ event, onBack }) {
       unsubEvent();
       unsubTrackers();
     };
-  }, [event?.id, t.rulesNotice]);
+  }, [event?.id, setGpsError]);
 
-  // Stop geolocation watch cleanly on unmount
+  // Auto-resume silently if user left an active live sharing session & permission is still granted
   useEffect(() => {
-    return () => {
-      if (watchIdRef.current !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-      }
-    };
-  }, []);
+    if (!event?.id) return;
+    tryResumeForEvent({
+      eventId: event.id,
+      eventTitle: liveEvent.routeName || eventTitle,
+      routePath,
+      waypoints,
+    });
+  }, [event?.id, liveEvent.routeName, eventTitle, routePath, waypoints, tryResumeForEvent]);
+
+  const trackers = useMemo(
+    () =>
+      enrichTrackersWithProgress(rawTrackers, routePath, waypoints).sort(
+        (a, b) => (Number(b.coveredKm) || 0) - (Number(a.coveredKm) || 0)
+      ),
+    [rawTrackers, routePath, waypoints]
+  );
 
   const selfTracker = useMemo(
     () => trackers.find((tr) => (tr.id || tr.trackerId) === identity.trackerId) || null,
@@ -123,116 +153,27 @@ export function EventLiveRoutePage({ event, onBack }) {
 
   const startLiveSharing = (e) => {
     if (e) e.preventDefault();
-    const cleanName = participantName.trim();
-    if (!cleanName) {
-      setGpsError(t.nameRequired);
-      return;
-    }
-    if (!navigator.geolocation) {
-      setGpsError(t.geoUnsupported);
-      return;
-    }
-
-    setGpsError('');
-    setRequestingGps(true);
-    saveStoredTrackerName(cleanName);
-
-    if (watchIdRef.current !== null) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-
-    let firstFix = true;
-
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      async (pos) => {
-        setRequestingGps(false);
-        setIsSharing(true);
-        setShowJoinPrompt(false);
-
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        const now = Date.now();
-        const prev = lastPushRef.current;
-        const movedKm =
-          prev.lat !== null && prev.lng !== null
-            ? haversineDistanceKm({ lat: prev.lat, lng: prev.lng }, { lat, lng })
-            : 999;
-
-        // Throttle Firestore updates: push immediately on first fix, or every 4s / > 8m move
-        if (!firstFix && now - prev.time < 4000 && movedKm < 0.008) {
-          return;
-        }
-
-        lastPushRef.current = { time: now, lat, lng };
-
-        const { routePath: curPath, waypoints: curWps } = latestRouteRef.current;
-
-        if (firstFix) {
-          if (curWps.length < 2 && curPath.length < 2) {
-            setFocusTarget({ lat, lng, ts: now });
-          }
-          firstFix = false;
-        }
-        const progress = computeRouteProgress(lat, lng, curPath, curWps);
-        const speedKmh =
-          Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0
-            ? pos.coords.speed * 3.6
-            : 0;
-
-        try {
-          await upsertLiveTracker(event.id, identity.trackerId, {
-            name: cleanName,
-            lat,
-            lng,
-            accuracy: pos.coords.accuracy,
-            speedKmh,
-            progressPct: progress.progressPct,
-            coveredKm: progress.coveredKm,
-            remainingKm: progress.remainingKm,
-            nextStopName: progress.nextStopName,
-          });
-        } catch (err) {
-          setGpsError(
-            err?.code === 'permission-denied'
-              ? t.rulesNotice
-              : err?.message || 'Unable to sync live location.'
-          );
-        }
-      },
-      (geoErr) => {
-        setRequestingGps(false);
-        setIsSharing(false);
-        if (geoErr?.code === 1) {
-          setGpsError(t.permissionDenied);
-        } else {
-          setGpsError(t.geoUnavailable);
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 5000,
-        timeout: 15000,
-      }
-    );
+    startSharing({
+      eventId: event.id,
+      eventTitle: liveEvent.routeName || eventTitle,
+      name: participantName,
+      routePath,
+      waypoints,
+    });
   };
 
   const handleStopSharing = async () => {
-    if (watchIdRef.current !== null && navigator.geolocation) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-    setIsSharing(false);
-    setRequestingGps(false);
-    try {
-      await stopLiveTracker(event.id, identity.trackerId);
-    } catch {
-      // Ignore cleanup failures
-    }
+    await stopSharing();
   };
 
   const routeReady = waypoints.length >= 2 || routePath.length >= 2;
-  const totalDistKm = Number(liveEvent.routeDistanceKm) || 0;
+  const totalDistKm =
+    Number(liveEvent.routeDistanceKm) || computeTotalPathKm(routePath.length >= 2 ? routePath : waypoints);
+  const effectiveFocusTarget = useMemo(() => {
+    if (focusTarget) return focusTarget;
+    if (lastFixTarget && waypoints.length < 2 && routePath.length < 2) return lastFixTarget;
+    return null;
+  }, [focusTarget, lastFixTarget, waypoints.length, routePath.length]);
 
   return (
     <div className="reg-page-shell live-route-page">
@@ -272,7 +213,7 @@ export function EventLiveRoutePage({ event, onBack }) {
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                onClick={() => setShowJoinPrompt(true)}
+                onClick={() => setDismissedPrompt(false)}
               >
                 <Navigation size={14} /> {t.joinLiveBtn}
               </button>
@@ -319,11 +260,12 @@ export function EventLiveRoutePage({ event, onBack }) {
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  onClick={() => setShowJoinPrompt(false)}
+                  onClick={() => setDismissedPrompt(true)}
                 >
                   {t.watchOnlyBtn}
                 </button>
               </div>
+              <p className="live-mobile-note">{t.bgGpsNotice}</p>
             </form>
           )}
 
@@ -334,17 +276,27 @@ export function EventLiveRoutePage({ event, onBack }) {
                 <span>
                   {t.sharingActiveAs} <strong>{participantName}</strong>
                   {selfTracker && routeReady
-                    ? ` • ${selfTracker.progressPct || 0}% (${selfTracker.remainingKm || 0} km ${t.leftLabel})`
+                    ? ` • ${selfTracker.progressPct || 0}% (${selfTracker.coveredKm || 0}/${totalDistKm || selfTracker.totalKm || 0} km)`
                     : ''}
                 </span>
               </div>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={handleStopSharing}
-              >
-                <Square size={12} /> {t.stopSharing}
-              </button>
+              <div className="admin-row-btns">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${wakeLockActive ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => (wakeLockActive ? releaseWakeLock() : acquireWakeLock())}
+                  title={t.bgGpsNotice}
+                >
+                  <Sun size={12} /> {wakeLockActive ? t.screenKeptOn : t.keepScreenOn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleStopSharing}
+                >
+                  <Square size={12} /> {t.stopSharing}
+                </button>
+              </div>
             </div>
           )}
 
@@ -389,7 +341,8 @@ export function EventLiveRoutePage({ event, onBack }) {
                       {selfTracker ? t.yourProgress : `${leadTracker.name} (${t.leadWalker})`}
                     </span>
                     <strong>
-                      {leadTracker.progressPct || 0}%{' '}
+                      {leadTracker.progressPct || 0}%
+                      {totalDistKm > 0 ? ` (${leadTracker.coveredKm || 0} / ${totalDistKm} km)` : ''}{' '}
                       {leadTracker.nextStopName ? `• ${t.nearLabel} ${leadTracker.nextStopName}` : ''}
                     </strong>
                   </div>
@@ -418,7 +371,7 @@ export function EventLiveRoutePage({ event, onBack }) {
                   routePath={routePath}
                   trackers={trackers}
                   selfTrackerId={identity.trackerId}
-                  focusTarget={focusTarget}
+                  focusTarget={effectiveFocusTarget}
                   fitTrigger={fitTrigger}
                   height="500px"
                 />
@@ -509,6 +462,9 @@ export function EventLiveRoutePage({ event, onBack }) {
                             </div>
                             <div className="live-walker-meta">
                               <span>{formatTrackerAgo(tr.updatedAtMs, lang)}</span>
+                              {routeReady && totalDistKm > 0 && (
+                                <span>• {tr.coveredKm || 0} km</span>
+                              )}
                               {tr.nextStopName && <span>• {tr.nextStopName}</span>}
                             </div>
                           </div>

@@ -23,6 +23,7 @@ import {
 } from '../lib/googleMaps';
 import {
   computeTotalPathKm,
+  enrichTrackersWithProgress,
   fetchRoadRouteGeometry,
   formatTrackerAgo,
   getRouteDayNumbers,
@@ -102,7 +103,15 @@ function AdminRouteMapEditor({
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [focusTarget, setFocusTarget] = useState(null);
   const [fitTrigger, setFitTrigger] = useState(0);
-  const [liveTrackers, setLiveTrackers] = useState([]);
+  const [rawLiveTrackers, setRawLiveTrackers] = useState([]);
+
+  const liveTrackers = useMemo(
+    () =>
+      enrichTrackersWithProgress(rawLiveTrackers, routePath, waypoints).sort(
+        (a, b) => (Number(b.coveredKm) || 0) - (Number(a.coveredKm) || 0)
+      ),
+    [rawLiveTrackers, routePath, waypoints]
+  );
 
   const dirtyRef = useRef(false);
   const googleActive = isGoogleMapsConfigured();
@@ -112,7 +121,7 @@ function AdminRouteMapEditor({
     if (!selectedEventId) return () => {};
     const unsub = subscribeEventLiveTrackers(
       selectedEventId,
-      (rows) => setLiveTrackers(rows),
+      (rows) => setRawLiveTrackers(rows),
       (err) => {
         if (err?.code === 'permission-denied') {
           onNotice?.(

@@ -136,6 +136,10 @@ export const UI_TRANSLATIONS = {
         'Unable to detect your GPS location right now. Please turn on device location/GPS and retry.',
       rulesNotice:
         'Live tracking requires publishing the updated firestore.rules (with live_trackers enabled).',
+      keepScreenOn: 'Keep Screen On',
+      screenKeptOn: 'Screen Awake ON',
+      bgGpsNotice:
+        'GPS keeps running while you browse this site or keep Chrome open (tap Keep Screen On while walking). Going to your phone Home screen or locking the phone pauses browser GPS until you open Chrome again.',
     },
   },
   kn: {
@@ -274,6 +278,10 @@ export const UI_TRANSLATIONS = {
       geoUnavailable:
         'ನಿಮ್ಮ GPS ಸ್ಥಳ ಪತ್ತೆಯಾಗುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ಫೋನ್ Location ಆನ್ ಮಾಡಿ.',
       rulesNotice: 'ದಯವಿಟ್ಟು ನವೀಕರಿಸಿದ firestore.rules ಅನ್ನು ಪ್ರಕಟಿಸಿ.',
+      keepScreenOn: 'ಪರದೆ ಆನ್ ಇಡಿ',
+      screenKeptOn: 'ಪರದೆ ಆನ್ ಆಗಿದೆ',
+      bgGpsNotice:
+        'ನೀವು ಈ ವೆಬ್‌ಸೈಟ್ ಒಳಗೆ ಬೇರೆ ಪುಟಕ್ಕೆ ಹೋದರೂ ಅಥವಾ Chrome ತೆರೆದಿದ್ದರೂ GPS ಚಾಲನೆಯಲ್ಲಿರುತ್ತದೆ. ಫೋನ್ ಹೋಮ್ ಸ್ಕ್ರೀನ್ ಅಥವಾ ಲಾಕ್ ಮಾಡಿದರೆ ಬ್ರೌಸರ್ GPS ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲುತ್ತದೆ; ಮತ್ತೆ Chrome ತೆರೆದ ತಕ್ಷಣ ಲೈವ್ ಸ್ಥಳ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ.',
     },
   },
 };

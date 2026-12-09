@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Navigation, Square } from 'lucide-react';
+import { LiveTrackerProvider } from './context/LiveTrackerContext';
+import { useLiveTracker } from './context/useLiveTracker';
 import {
   DEFAULT_EVENTS,
   DEFAULT_GALLERY_ITEMS,
@@ -35,7 +38,45 @@ function getRouteEventIdFromHash() {
   return match?.[1] ? decodeURIComponent(match[1]) : '';
 }
 
+function LiveTrackerFloatingPill({ onOpenRoute }) {
+  const { isSharing, activeEventId, activeEventTitle, participantName, stopSharing } =
+    useLiveTracker();
+
+  if (!isSharing || !activeEventId) return null;
+
+  return (
+    <div className="live-floating-bar" role="status" aria-live="polite">
+      <span className="live-dot" />
+      <span className="live-floating-text">
+        Live GPS: <strong>{participantName}</strong> ({activeEventTitle})
+      </span>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        onClick={() => onOpenRoute?.({ id: activeEventId, title: activeEventTitle })}
+      >
+        <Navigation size={13} /> Open Map
+      </button>
+      <button
+        type="button"
+        className="btn btn-outline btn-sm"
+        onClick={stopSharing}
+      >
+        <Square size={12} /> Stop
+      </button>
+    </div>
+  );
+}
+
 export function App() {
+  return (
+    <LiveTrackerProvider>
+      <AppContent />
+    </LiveTrackerProvider>
+  );
+}
+
+function AppContent() {
   const [landingData, setLandingData] = useState({
     source: 'local-defaults',
     siteInfo: DEFAULT_SITE_INFO,
@@ -180,6 +221,7 @@ export function App() {
         <GallerySection gallery={landingData.gallery} />
       </main>
       <VisitFooterSection siteInfo={landingData.siteInfo} />
+      <LiveTrackerFloatingPill onOpenRoute={openEventRoute} />
     </div>
   );
 }

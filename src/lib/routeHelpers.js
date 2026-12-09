@@ -342,15 +342,19 @@ export async function searchPlacesAutocomplete(queryText, biasCoords = null) {
 }
 
 /**
- * Computes progress percentage & remaining km along the configured route path.
+ * Computes progress percentage & remaining km along the configured route path
+ * using closest-point-on-segment projection for accurate distance along highways/paths.
  */
 export function computeRouteProgress(lat, lng, routePath = [], waypoints = []) {
-  const pts =
+  const rawPts =
     Array.isArray(routePath) && routePath.length >= 2
       ? routePath
       : Array.isArray(waypoints)
         ? waypoints
         : [];
+  const pts = rawPts.filter(
+    (p) => Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lng))
+  );
   if (pts.length < 2 || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
     return {
       progressPct: 0,
@@ -376,20 +380,50 @@ export function computeRouteProgress(lat, lng, routePath = [], waypoints = []) {
     };
   }
 
-  const pos = { lat: Number(lat), lng: Number(lng) };
-  let bestIdx = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < pts.length; i += 1) {
-    const d = haversineDistanceKm(pos, pts[i]);
-    if (d < bestDist) {
-      bestDist = d;
-      bestIdx = i;
+  const posLat = Number(lat);
+  const posLng = Number(lng);
+  const pos = { lat: posLat, lng: posLng };
+  const cosLat = Math.cos((posLat * Math.PI) / 180) || 1;
+
+  let bestSegKm = 0;
+  let bestDistSq = Infinity;
+
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const aLat = Number(pts[i].lat);
+    const aLng = Number(pts[i].lng);
+    const bLat = Number(pts[i + 1].lat);
+    const bLng = Number(pts[i + 1].lng);
+
+    const dx = (bLng - aLng) * cosLat;
+    const dy = bLat - aLat;
+    const lenSq = dx * dx + dy * dy;
+
+    let t = 0;
+    if (lenSq > 0) {
+      const px = (posLng - aLng) * cosLat;
+      const py = posLat - aLat;
+      t = Math.max(0, Math.min(1, (px * dx + py * dy) / lenSq));
+    }
+
+    const projLat = aLat + t * (bLat - aLat);
+    const projLng = aLng + t * (bLng - aLng);
+    const ex = (posLng - projLng) * cosLat;
+    const ey = posLat - projLat;
+    const distSq = ex * ex + ey * ey;
+
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      const segLenKm = cumulativeKm[i + 1] - cumulativeKm[i];
+      bestSegKm = cumulativeKm[i] + t * segLenKm;
     }
   }
 
-  const coveredKm = Math.round(cumulativeKm[bestIdx] * 10) / 10;
+  const coveredKm = Math.round(bestSegKm * 10) / 10;
   const remainingKm = Math.max(0, Math.round((totalKm - coveredKm) * 10) / 10);
-  const progressPct = Math.min(100, Math.max(0, Math.round((coveredKm / totalKm) * 100)));
+  const distToEndKm = haversineDistanceKm(pos, pts[pts.length - 1]);
+  const rawPct = Math.round((coveredKm / totalKm) * 100);
+  const reachedDestination = remainingKm <= 0.35 && distToEndKm <= 0.35;
+  const progressPct = reachedDestination ? 100 : Math.min(99, Math.max(0, rawPct));
 
   let nextStopName = '';
   if (Array.isArray(waypoints) && waypoints.length > 0) {
@@ -411,6 +445,30 @@ export function computeRouteProgress(lat, lng, routePath = [], waypoints = []) {
     totalKm: Math.round(totalKm * 10) / 10,
     nextStopName,
   };
+}
+
+/**
+ * Recomputes live progress & nearest stop for every walker against the latest route,
+ * so extending or editing the route updates all walker percentages immediately.
+ */
+export function enrichTrackersWithProgress(trackers = [], routePath = [], waypoints = []) {
+  const hasRoute =
+    (Array.isArray(routePath) && routePath.length >= 2) ||
+    (Array.isArray(waypoints) && waypoints.length >= 2);
+  if (!hasRoute) return trackers;
+
+  return (trackers || []).map((tr) => {
+    if (!Number.isFinite(Number(tr?.lat)) || !Number.isFinite(Number(tr?.lng))) return tr;
+    const live = computeRouteProgress(tr.lat, tr.lng, routePath, waypoints);
+    return {
+      ...tr,
+      progressPct: live.progressPct,
+      coveredKm: live.coveredKm,
+      remainingKm: live.remainingKm,
+      totalKm: live.totalKm,
+      nextStopName: live.nextStopName || tr.nextStopName || '',
+    };
+  });
 }
 
 export function formatTrackerAgo(updatedAtMs, lang = 'en') {
