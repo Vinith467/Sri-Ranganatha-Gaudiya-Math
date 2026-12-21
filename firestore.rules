@@ -23,7 +23,10 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /applications/{appId} {
-        allow create: if true;
+        allow create: if (!('paymentStatus' in request.resource.data)
+            || request.resource.data.paymentStatus in ['Pending', 'Not Required'])
+          && (!('paymentVerified' in request.resource.data)
+            || request.resource.data.paymentVerified == false);
         allow read, update, delete: if isAdmin();
       }
 

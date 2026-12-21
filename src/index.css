@@ -2201,7 +2201,7 @@ img {
 
 .admin-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 1rem;
 }
 
@@ -5417,4 +5417,264 @@ img {
 .stop-mini-tag.is-breakfast {
   background: #ccfbf1;
   color: #0f766e;
+}
+
+/* =========================================================
+   Razorpay Registration Payment & Admin Tracking Styles
+   ========================================================= */
+
+.event-fee-badge-inline {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.45rem;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+}
+
+.reg-payment-summary-box {
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(200, 138, 46, 0.45);
+  background: linear-gradient(135deg, #fffaf0 0%, #fdf3e2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.reg-payment-summary-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex: 1;
+  min-width: 240px;
+}
+
+.reg-payment-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--maroon-deep);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.reg-payment-summary-left strong {
+  display: block;
+  color: var(--maroon-deep);
+  font-size: 0.98rem;
+  margin-bottom: 0.2rem;
+}
+
+.reg-payment-summary-left p {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  margin: 0 0 0.35rem;
+  line-height: 1.45;
+}
+
+.reg-payment-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #166534;
+}
+
+.reg-payment-fee-chip {
+  text-align: right;
+  padding: 0.55rem 0.95rem;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(111, 29, 27, 0.2);
+  min-width: 120px;
+}
+
+.reg-payment-fee-chip span {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.reg-payment-fee-chip strong {
+  font-size: 1.35rem;
+  color: var(--maroon-deep);
+}
+
+.payment-icon-pending {
+  color: #b45309;
+}
+
+.payment-icon-failed {
+  color: #b91c1c;
+}
+
+.receipt-payment-panel {
+  width: 100%;
+  max-width: 560px;
+  margin: 1rem auto 0;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-warm);
+  background: #fffdf9;
+  text-align: left;
+}
+
+.receipt-payment-panel.status-paid {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.receipt-payment-panel.status-failed {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.receipt-payment-panel.status-pending,
+.receipt-payment-panel.status-processing {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.receipt-payment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.12);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.receipt-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.receipt-payment-grid small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.receipt-payment-grid strong {
+  font-size: 0.9rem;
+  color: var(--maroon-deep);
+  word-break: break-all;
+}
+
+.receipt-payment-error {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.82rem;
+}
+
+.receipt-payment-warning {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.82rem;
+}
+
+.receipt-pay-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+
+.payment-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.payment-status-pill.status-paid {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.payment-status-pill.status-pending,
+.payment-status-pill.status-processing {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.payment-status-pill.status-failed {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.payment-status-pill.status-waived,
+.payment-status-pill.status-refunded {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #7dd3fc;
+}
+
+.payment-status-pill.status-not-required {
+  background: #f3f4f6;
+  color: #4b5563;
+  border: 1px solid #d1d5db;
+}
+
+.payment-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.kpi-icon.kpi-paid {
+  background: rgba(22, 101, 52, 0.12);
+  color: #166534;
+}
+
+.admin-payment-config-box {
+  margin: 0.75rem 0 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px dashed rgba(200, 138, 46, 0.55);
+  background: #fffaf0;
+}
+
+.admin-payment-config-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

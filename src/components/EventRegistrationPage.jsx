@@ -8,13 +8,17 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock3,
+  CreditCard,
   Edit3,
   FileText,
+  IndianRupee,
   Languages,
   Plus,
   Printer,
   RotateCcw,
   Save,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -30,6 +34,7 @@ import {
   saveRegistrationDraft,
 } from '../lib/draftStorage';
 import { formatAadhaarInput, getPadayatriSeniority } from '../lib/padayatraHelpers';
+import { formatInrAmount, loadRazorpayCheckout } from '../lib/razorpay';
 import {
   submitEventApplication,
   updateEventApplication,
@@ -153,6 +158,10 @@ export function EventRegistrationPage({
   const t = REGISTRATION_TEXT[lang];
   const eventTitle = lang === 'kn' && event.titleKn ? event.titleKn : event.title;
   const isEditMode = Boolean(editingApplication);
+  const feeInr = Number(event.registrationFee || 0);
+  const isPaymentRequired = !isEditMode && Boolean(event.paymentEnabled) && Number.isFinite(feeInr) && feeInr > 0;
+  const paymentNoteText =
+    lang === 'kn' && event.paymentNoteKn ? event.paymentNoteKn : event.paymentNote || '';
 
   const initialEditData = useMemo(
     () => (editingApplication ? mapApplicationToWizard(editingApplication) : null),
@@ -172,6 +181,17 @@ export function EventRegistrationPage({
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedAppNo, setSubmittedAppNo] = useState('');
+  const [submittedAppId, setSubmittedAppId] = useState('');
+  const [paymentState, setPaymentState] = useState({
+    status: 'not_required', // 'not_required' | 'pending' | 'processing' | 'paid' | 'failed'
+    amountInr: 0,
+    orderId: '',
+    paymentId: '',
+    method: '',
+    error: '',
+    warning: '',
+  });
+  const [isPaying, setIsPaying] = useState(false);
   const [editingBasic, setEditingBasic] = useState(false);
   const [rulesExpanded, setRulesExpanded] = useState(true);
 
@@ -324,6 +344,166 @@ export function EventRegistrationPage({
     scrollTop();
   };
 
+  const startRazorpayPayment = async ({
+    appId,
+    appNo,
+    applicantName,
+    applicantEmail,
+    applicantPhone,
+  }) => {
+    setErrorMsg('');
+    setIsPaying(true);
+    setPaymentState((prev) => ({
+      ...prev,
+      status: 'processing',
+      amountInr: feeInr,
+      error: '',
+      warning: '',
+    }));
+
+    try {
+      const orderRes = await fetch('/api/payment-create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventId: event.id,
+          applicationId: appId,
+          applicationNo: appNo,
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData?.orderId || !orderData?.keyId) {
+        throw new Error(
+          orderData?.error || 'Could not start online payment. Please try again.'
+        );
+      }
+
+      const RazorpayCtor = await loadRazorpayCheckout();
+      const cleanPhone = String(applicantPhone || '').replace(/\D/g, '').slice(-10);
+
+      setPaymentState((prev) => ({
+        ...prev,
+        orderId: orderData.orderId,
+        amountInr: Number(orderData.amountInr || feeInr),
+      }));
+
+      const rzp = new RazorpayCtor({
+        key: orderData.keyId,
+        amount: orderData.amountPaise,
+        currency: orderData.currency || 'INR',
+        name: 'Sri Ranganatha Gaudiya Mutt',
+        description: `${eventTitle} • Ref ${appNo}`,
+        image: `${window.location.origin}/images/logo.png`,
+        order_id: orderData.orderId,
+        prefill: {
+          name: String(applicantName || '').trim(),
+          email: String(applicantEmail || '').trim(),
+          contact: cleanPhone,
+        },
+        notes: {
+          eventId: event.id,
+          applicationId: appId,
+          applicationNo: appNo,
+        },
+        theme: {
+          color: '#6f1d1b',
+        },
+        handler: async (response) => {
+          setPaymentState((prev) => ({ ...prev, status: 'processing', error: '' }));
+          try {
+            const verifyRes = await fetch('/api/payment-verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                eventId: event.id,
+                applicationId: appId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok || !verifyData?.verified) {
+              throw new Error(verifyData?.error || 'Payment verification failed.');
+            }
+            setPaymentState({
+              status: 'paid',
+              amountInr: Number(verifyData.amountInr ?? orderData.amountInr ?? feeInr),
+              orderId: verifyData.orderId || response.razorpay_order_id,
+              paymentId: verifyData.paymentId || response.razorpay_payment_id,
+              method: verifyData.paymentMethod || '',
+              error: '',
+              warning: verifyData.warning || '',
+            });
+          } catch (verifyErr) {
+            setPaymentState((prev) => ({
+              ...prev,
+              status: 'pending',
+              orderId: response.razorpay_order_id || prev.orderId,
+              paymentId: response.razorpay_payment_id || prev.paymentId,
+              error:
+                verifyErr?.message ||
+                'Payment received, but verification could not complete right now. Please contact the temple office with your Payment ID.',
+            }));
+          } finally {
+            setIsPaying(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPaymentState((prev) =>
+              prev.status === 'paid'
+                ? prev
+                : {
+                    ...prev,
+                    status: 'pending',
+                  }
+            );
+            setIsPaying(false);
+          },
+        },
+      });
+
+      rzp.on('payment.failed', async (failEvt) => {
+        const errInfo = failEvt?.error || {};
+        const reason = errInfo.description || errInfo.reason || 'Payment failed';
+        setPaymentState((prev) => ({
+          ...prev,
+          status: 'failed',
+          orderId: orderData.orderId,
+          paymentId: errInfo.metadata?.payment_id || '',
+          error: reason,
+        }));
+        setIsPaying(false);
+        try {
+          await fetch('/api/payment-mark-failed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              eventId: event.id,
+              applicationId: appId,
+              razorpay_order_id: orderData.orderId,
+              razorpay_payment_id: errInfo.metadata?.payment_id || '',
+              reason,
+            }),
+          });
+        } catch {
+          // Non-fatal
+        }
+      });
+
+      rzp.open();
+    } catch (err) {
+      setPaymentState((prev) => ({
+        ...prev,
+        status: 'pending',
+        amountInr: feeInr,
+        error: err?.message || 'Unable to open Razorpay payment window.',
+      }));
+      setIsPaying(false);
+    }
+  };
+
   const handleSaveOrSubmit = async (e) => {
     if (e) e.preventDefault();
     setErrorMsg('');
@@ -418,6 +598,15 @@ export function EventRegistrationPage({
           signature: form.digitalSignature.trim(),
           agreed: form.finalAgreed,
         },
+        ...(!isEditMode
+          ? {
+              paymentRequired: isPaymentRequired,
+              paymentStatus: isPaymentRequired ? 'Pending' : 'Not Required',
+              paymentAmount: isPaymentRequired ? feeInr : 0,
+              paymentCurrency: 'INR',
+              paymentVerified: false,
+            }
+          : {}),
       };
 
       if (isEditMode) {
@@ -429,12 +618,32 @@ export function EventRegistrationPage({
         return;
       }
 
-      await submitEventApplication(event.id, payload);
+      const createdAppId = await submitEventApplication(event.id, payload);
       await clearRegistrationDraft(event.id);
       saveActiveRegistrationEvent(null);
+      setSubmittedAppId(createdAppId);
       setSubmittedAppNo(applicationNo);
+      setPaymentState({
+        status: isPaymentRequired ? 'pending' : 'not_required',
+        amountInr: isPaymentRequired ? feeInr : 0,
+        orderId: '',
+        paymentId: '',
+        method: '',
+        error: '',
+        warning: '',
+      });
       setStep('success');
       scrollTop();
+
+      if (isPaymentRequired) {
+        await startRazorpayPayment({
+          appId: createdAppId,
+          appNo: applicationNo,
+          applicantName: payload.fullName,
+          applicantEmail: payload.email,
+          applicantPhone: payload.phone,
+        });
+      }
     } catch (err) {
       console.error('Application submission failed:', err);
       setErrorMsg(err?.message || 'Submission failed. Please check your connection and try again.');
@@ -1320,6 +1529,27 @@ export function EventRegistrationPage({
                   />
                   <span>{t.fields.finalAgree}</span>
                 </label>
+
+                {isPaymentRequired && (
+                  <div className="reg-payment-summary-box">
+                    <div className="reg-payment-summary-left">
+                      <span className="reg-payment-icon" aria-hidden="true">
+                        <CreditCard size={20} />
+                      </span>
+                      <div>
+                        <strong>{t.paymentSectionTitle}</strong>
+                        <p>{paymentNoteText || t.paymentSectionHint}</p>
+                        <span className="reg-payment-trust">
+                          <ShieldCheck size={13} /> UPI • GPay • PhonePe • Cards • Netbanking
+                        </span>
+                      </div>
+                    </div>
+                    <div className="reg-payment-fee-chip">
+                      <span>{t.paymentFeeLabel}</span>
+                      <strong>{formatInrAmount(feeInr)}</strong>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="wizard-actions-bar">
@@ -1341,22 +1571,121 @@ export function EventRegistrationPage({
                       : t.fields.submitting
                     : isEditMode
                       ? 'Save Application Changes'
-                      : t.fields.submitApp}
+                      : isPaymentRequired
+                        ? `${t.submitAndPayBtn} ${formatInrAmount(feeInr)}`
+                        : t.fields.submitApp}
                 </button>
               </div>
             </form>
           )}
 
-          {/* SUCCESS RECEIPT */}
+          {/* SUCCESS & PAYMENT RECEIPT */}
           {step === 'success' && (
             <div className="wizard-card reg-success-box">
-              <CheckCircle2 size={56} className="success-check-icon" />
+              {paymentState.status === 'failed' ? (
+                <AlertCircle size={56} className="payment-icon-failed" />
+              ) : paymentState.status === 'pending' || paymentState.status === 'processing' ? (
+                <Clock3 size={56} className="payment-icon-pending" />
+              ) : (
+                <CheckCircle2 size={56} className="success-check-icon" />
+              )}
+
               <h2>{t.successTitle}</h2>
-              <p>{t.successMessage}</p>
+              <p>
+                {paymentState.status === 'paid'
+                  ? t.paymentPaidHint
+                  : paymentState.status === 'failed'
+                    ? t.paymentFailedHint
+                    : paymentState.status === 'pending' || paymentState.status === 'processing'
+                      ? t.paymentPendingHint
+                      : t.successMessage}
+              </p>
+
               <div className="app-ref-chip">
                 <span>{t.appNumberLabel}</span>
                 <strong>{submittedAppNo}</strong>
               </div>
+
+              {isPaymentRequired && (
+                <div className={`receipt-payment-panel status-${paymentState.status}`}>
+                  <div className="receipt-payment-header">
+                    <span>{t.paymentStatusLabel}</span>
+                    <strong className={`payment-status-pill status-${paymentState.status}`}>
+                      {paymentState.status === 'paid'
+                        ? t.paymentPaidBadge
+                        : paymentState.status === 'failed'
+                          ? t.paymentFailedBadge
+                          : paymentState.status === 'processing'
+                            ? t.verifyingPayment
+                            : t.paymentPendingBadge}
+                    </strong>
+                  </div>
+
+                  <div className="receipt-payment-grid">
+                    <div>
+                      <small>{t.paymentFeeLabel}</small>
+                      <strong>
+                        <IndianRupee size={13} style={{ verticalAlign: '-1px' }} />
+                        {new Intl.NumberFormat('en-IN').format(
+                          paymentState.amountInr || feeInr
+                        )}
+                      </strong>
+                    </div>
+                    {paymentState.paymentId && (
+                      <div>
+                        <small>{t.paymentIdLabel}</small>
+                        <strong className="cell-mono">{paymentState.paymentId}</strong>
+                      </div>
+                    )}
+                    {paymentState.orderId && (
+                      <div>
+                        <small>{t.paymentOrderLabel}</small>
+                        <strong className="cell-mono">{paymentState.orderId}</strong>
+                      </div>
+                    )}
+                    {paymentState.method && (
+                      <div>
+                        <small>{t.paymentMethodLabel}</small>
+                        <strong>{paymentState.method}</strong>
+                      </div>
+                    )}
+                  </div>
+
+                  {paymentState.error && (
+                    <div className="receipt-payment-error">{paymentState.error}</div>
+                  )}
+                  {paymentState.warning && (
+                    <div className="receipt-payment-warning">
+                      {t.paymentSavedNoSyncNote}
+                    </div>
+                  )}
+
+                  {paymentState.status !== 'paid' && (
+                    <button
+                      type="button"
+                      className="btn btn-primary receipt-pay-btn"
+                      disabled={isPaying}
+                      onClick={() =>
+                        startRazorpayPayment({
+                          appId: submittedAppId,
+                          appNo: submittedAppNo,
+                          applicantName: consent.fullName,
+                          applicantEmail: form.email,
+                          applicantPhone: consent.phone,
+                        })
+                      }
+                    >
+                      <CreditCard size={16} />
+                      {isPaying
+                        ? t.openingPayment
+                        : paymentState.status === 'failed'
+                          ? `${t.retryPaymentBtn} (${formatInrAmount(feeInr)})`
+                          : `${t.payNowBtn} ${formatInrAmount(feeInr)}`}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div className="wizard-actions-bar" style={{ justifyContent: 'center', borderTop: 'none' }}>
                 <button
                   type="button"

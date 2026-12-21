@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { UI_TRANSLATIONS } from '../data/translations';
+import { formatInrAmount } from '../lib/razorpay';
 import { CloudinaryImage } from './CloudinaryImage';
 import { LotusDivider } from './SacredMotifs';
 
@@ -379,6 +380,11 @@ export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
                       >
                         {isOpen ? t.seatsOrStatusOpen : t.seatsOrStatusClosed}
                       </span>
+                      {evt.paymentEnabled && Number(evt.registrationFee) > 0 && (
+                        <span className="event-fee-badge-inline">
+                          {lang === 'kn' ? 'ಶುಲ್ಕ' : 'Fee'}: {formatInrAmount(evt.registrationFee)}
+                        </span>
+                      )}
                     </div>
 
                     <h3>{title}</h3>

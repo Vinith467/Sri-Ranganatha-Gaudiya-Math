@@ -125,15 +125,48 @@ export async function fetchEventApplications(eventId) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function updateApplicationOfficeReview(eventId, applicationId, { officeStatus, officeReasons }) {
+export async function updateApplicationOfficeReview(
+  eventId,
+  applicationId,
+  {
+    officeStatus,
+    officeReasons,
+    paymentStatus,
+    paymentAmount,
+    paymentNote,
+    paymentSource,
+    razorpayPaymentId,
+  }
+) {
   if (!isFirebaseConfigured || !db) {
     throw new Error('Firebase is not configured.');
   }
-  await updateDoc(doc(db, 'events', eventId, 'applications', applicationId), {
+  const updates = {
     officeStatus,
     officeReasons,
     reviewedAt: serverTimestamp(),
-  });
+  };
+  if (paymentStatus !== undefined) {
+    updates.paymentStatus = paymentStatus;
+    updates.paymentUpdatedAt = serverTimestamp();
+    if (paymentStatus === 'Paid' && paymentSource === 'Manual / Office') {
+      updates.paymentSource = 'Manual / Office';
+      updates.paidAt = serverTimestamp();
+    }
+  }
+  if (paymentAmount !== undefined && paymentAmount !== '') {
+    const parsedAmt = Number(paymentAmount);
+    if (Number.isFinite(parsedAmt) && parsedAmt >= 0) {
+      updates.paymentAmount = parsedAmt;
+    }
+  }
+  if (paymentNote !== undefined) {
+    updates.paymentNote = String(paymentNote || '').trim();
+  }
+  if (razorpayPaymentId !== undefined) {
+    updates.razorpayPaymentId = String(razorpayPaymentId || '').trim();
+  }
+  await updateDoc(doc(db, 'events', eventId, 'applications', applicationId), updates);
 }
 
 export async function updateEventApplication(eventId, applicationId, updatedFields) {

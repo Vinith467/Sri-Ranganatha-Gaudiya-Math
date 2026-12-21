@@ -14,12 +14,14 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
+  CreditCard,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
   FileSpreadsheet,
   FileText,
+  IndianRupee,
   Languages,
   Lock,
   LogOut,
@@ -38,6 +40,7 @@ import {
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { uploadToCloudinary } from '../lib/cloudinary';
 import { getPadayatriSeniority } from '../lib/padayatraHelpers';
+import { formatInrAmount } from '../lib/razorpay';
 import { translateEnglishToKannada } from '../lib/translate';
 import {
   createMathEvent,
@@ -71,6 +74,17 @@ function escapeCsvCell(value) {
   return str;
 }
 
+function getAppPaymentStatus(app) {
+  if (app?.paymentStatus) return app.paymentStatus;
+  return app?.paymentRequired ? 'Pending' : 'Not Required';
+}
+
+function getPaymentStatusSlug(status) {
+  return String(status || 'not-required')
+    .toLowerCase()
+    .replace(/\s+/g, '-');
+}
+
 const EMPTY_EVENT_FORM = {
   title: '',
   titleKn: '',
@@ -83,6 +97,10 @@ const EMPTY_EVENT_FORM = {
   description: '',
   descriptionKn: '',
   registrationOpen: true,
+  paymentEnabled: false,
+  registrationFee: '',
+  paymentNote: '',
+  paymentNoteKn: '',
 };
 
 const VALID_ADMIN_TABS = ['applications', 'sponsors', 'route', 'events', 'festivals'];
@@ -123,6 +141,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [loadedSponsorsEventId, setLoadedSponsorsEventId] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [paymentFilter, setPaymentFilter] = useState('All');
   const [sortOrder, setSortOrder] = useState('name-asc'); // 'name-asc' | 'name-desc' | 'newest'
   const appsTableWrapRef = useRef(null);
 
@@ -277,11 +296,18 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
       (a) => (a.officeStatus || 'Pending') === 'Pending'
     ).length;
     const permitted = applications.filter((a) => a.officeStatus === 'Permitted').length;
+    const paidApps = applications.filter((a) => getAppPaymentStatus(a) === 'Paid');
+    const collectedAmount = paidApps.reduce(
+      (sum, a) => sum + (Number(a.paymentAmount) || 0),
+      0
+    );
     return {
       totalEvents: events.length,
       totalApps: applications.length,
       pending,
       permitted,
+      paidCount: paidApps.length,
+      collectedAmount,
     };
   }, [events.length, applications]);
 
@@ -292,7 +318,9 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
 
     const filtered = applications.filter((a) => {
       const currentStatus = a.officeStatus || 'Pending';
+      const currentPayment = getAppPaymentStatus(a);
       if (statusFilter !== 'All' && currentStatus !== statusFilter) return false;
+      if (paymentFilter !== 'All' && currentPayment !== paymentFilter) return false;
       if (!q) return true;
       const seniority = getPadayatriSeniority(a.pastPadayatraCount);
       return [
@@ -304,6 +332,10 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
         a.heardAboutUs,
         seniority.shortLabel,
         currentStatus,
+        currentPayment,
+        a.razorpayPaymentId,
+        a.razorpayOrderId,
+        a.paymentNote,
       ]
         .filter(Boolean)
         .some((val) => {
@@ -325,7 +357,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
       const cmp = nameA.localeCompare(nameB, 'en', { sensitivity: 'base' });
       return sortOrder === 'name-desc' ? -cmp : cmp;
     });
-  }, [applications, searchTerm, statusFilter, sortOrder, user, selectedEventId]);
+  }, [applications, searchTerm, statusFilter, paymentFilter, sortOrder, user, selectedEventId]);
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
@@ -384,6 +416,13 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
       description: evt.description || '',
       descriptionKn: evt.descriptionKn || '',
       registrationOpen: evt.registrationOpen !== false,
+      paymentEnabled: Boolean(evt.paymentEnabled),
+      registrationFee:
+        evt.registrationFee !== undefined && evt.registrationFee !== null && Number(evt.registrationFee) > 0
+          ? String(evt.registrationFee)
+          : '',
+      paymentNote: evt.paymentNote || '',
+      paymentNoteKn: evt.paymentNoteKn || '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -417,6 +456,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
         ['timeLabel', 'timeLabelKn'],
         ['location', 'locationKn'],
         ['description', 'descriptionKn'],
+        ['paymentNote', 'paymentNoteKn'],
       ];
 
       const results = await Promise.all(
@@ -448,7 +488,22 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
     setAdminNotice('');
     setCreatingEvent(true);
     try {
-      const payloadToSave = { ...newEvent };
+      const feeNum = newEvent.paymentEnabled
+        ? Math.max(0, Number(newEvent.registrationFee) || 0)
+        : 0;
+      if (newEvent.paymentEnabled && feeNum <= 0) {
+        setAdminNotice('Please enter a valid registration fee (₹) greater than 0, or turn off Online Payment.');
+        setCreatingEvent(false);
+        return;
+      }
+
+      const payloadToSave = {
+        ...newEvent,
+        paymentEnabled: Boolean(newEvent.paymentEnabled),
+        registrationFee: feeNum,
+        paymentNote: newEvent.paymentEnabled ? String(newEvent.paymentNote || '').trim() : '',
+        paymentNoteKn: newEvent.paymentEnabled ? String(newEvent.paymentNoteKn || '').trim() : '',
+      };
 
       if (autoTranslateEnabled) {
         const pairs = [
@@ -457,6 +512,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
           ['timeLabel', 'timeLabelKn'],
           ['location', 'locationKn'],
           ['description', 'descriptionKn'],
+          ['paymentNote', 'paymentNoteKn'],
         ];
         await Promise.all(
           pairs.map(async ([enKey, knKey]) => {
@@ -580,6 +636,14 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
       'Emergency Phone',
       'Photo URL',
       'Aadhaar URL',
+      'Payment Status',
+      'Payment Amount (INR)',
+      'Payment Verified',
+      'Payment Source',
+      'Payment Mode',
+      'Razorpay Payment ID',
+      'Razorpay Order ID',
+      'Payment Note',
       'Office Status',
       'Office Reasons',
     ];
@@ -605,6 +669,14 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
         a.emergencyContact?.phone,
         a.photoUrl,
         a.aadhaarUrl,
+        getAppPaymentStatus(a),
+        a.paymentAmount ?? '',
+        a.paymentVerified ? 'Yes' : 'No',
+        a.paymentSource || '',
+        a.paymentMethod || '',
+        a.razorpayPaymentId || '',
+        a.razorpayOrderId || '',
+        a.paymentNote || a.paymentFailureReason || '',
         a.officeStatus || 'Pending',
         a.officeReasons || '',
       ];
@@ -855,6 +927,15 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                   <strong>{stats.permitted}</strong>
                 </div>
               </div>
+              <div className="kpi-card">
+                <div className="kpi-icon kpi-paid">
+                  <IndianRupee size={20} />
+                </div>
+                <div>
+                  <span>Paid ({stats.paidCount})</span>
+                  <strong>{formatInrAmount(stats.collectedAmount)}</strong>
+                </div>
+              </div>
             </div>
 
             {/* Workspace Tabs */}
@@ -985,6 +1066,22 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                     </div>
                     <div className="excel-toolbar-right">
                       <label className="toolbar-select">
+                        <span>Payment:</span>
+                        <select
+                          value={paymentFilter}
+                          onChange={(e) => setPaymentFilter(e.target.value)}
+                          aria-label="Filter applications by payment status"
+                        >
+                          <option value="All">All Payments</option>
+                          <option value="Paid">Paid</option>
+                          <option value="Pending">Pending</option>
+                          <option value="Failed">Failed</option>
+                          <option value="Waived">Waived</option>
+                          <option value="Refunded">Refunded</option>
+                          <option value="Not Required">Not Required</option>
+                        </select>
+                      </label>
+                      <label className="toolbar-select">
                         <span>Sort:</span>
                         <select
                           value={sortOrder}
@@ -1052,6 +1149,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                           <th>Email ID</th>
                           <th>Seniority</th>
                           <th>Heard Via</th>
+                          <th>Payment</th>
                           <th>Status</th>
                           <th className="col-sticky-action">Application</th>
                         </tr>
@@ -1137,6 +1235,33 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                                 </div>
                               </td>
                               <td className="cell-source">{app.heardAboutUs || '—'}</td>
+                              <td className="cell-nowrap">
+                                {(() => {
+                                  const pStatus = getAppPaymentStatus(app);
+                                  const pSlug = getPaymentStatusSlug(pStatus);
+                                  return (
+                                    <div className="payment-cell">
+                                      <span className={`payment-status-pill status-${pSlug}`}>
+                                        {pStatus}
+                                      </span>
+                                      {Number(app.paymentAmount) > 0 && (
+                                        <span className="sub-ref">
+                                          {formatInrAmount(app.paymentAmount)}
+                                          {app.paymentVerified ? ' • ✓' : ''}
+                                        </span>
+                                      )}
+                                      {app.razorpayPaymentId && (
+                                        <span
+                                          className="sub-ref cell-mono"
+                                          title={`Razorpay Payment ID: ${app.razorpayPaymentId}`}
+                                        >
+                                          {String(app.razorpayPaymentId).slice(0, 14)}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                              </td>
                               <td className="cell-nowrap">
                                 <span
                                   className={`office-pill status-${(app.officeStatus || 'pending')
@@ -1340,6 +1465,68 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                     </label>
                   </div>
 
+                  {/* Per-Event Online Payment Settings (Razorpay) */}
+                  <div className="admin-payment-config-box">
+                    <div className="admin-payment-config-head">
+                      <label className="checkbox-inline">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(newEvent.paymentEnabled)}
+                          onChange={(e) =>
+                            setNewEvent({ ...newEvent, paymentEnabled: e.target.checked })
+                          }
+                        />
+                        <span>
+                          <CreditCard size={15} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                          <strong>Enable Online Registration Fee (Razorpay)</strong>
+                        </span>
+                      </label>
+                    </div>
+
+                    {newEvent.paymentEnabled && (
+                      <div className="form-grid-3" style={{ marginTop: '0.75rem' }}>
+                        <label className="field-group">
+                          <span>Registration Fee (₹ INR) *</span>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            required={Boolean(newEvent.paymentEnabled)}
+                            placeholder="e.g., 500"
+                            value={newEvent.registrationFee}
+                            onChange={(e) =>
+                              setNewEvent({ ...newEvent, registrationFee: e.target.value })
+                            }
+                          />
+                        </label>
+                        <label className="field-group">
+                          <span>Fee Note (EN - Optional)</span>
+                          <input
+                            type="text"
+                            placeholder="e.g., Covers prasadam & kit"
+                            value={newEvent.paymentNote}
+                            onChange={(e) =>
+                              setNewEvent({ ...newEvent, paymentNote: e.target.value })
+                            }
+                            onBlur={(e) =>
+                              handleAutoTranslateField(e.target.value, 'paymentNoteKn')
+                            }
+                          />
+                        </label>
+                        <label className="field-group">
+                          <span>Fee Note (ಕನ್ನಡ - Auto/Editable)</span>
+                          <input
+                            type="text"
+                            value={newEvent.paymentNoteKn}
+                            onChange={(e) =>
+                              setNewEvent({ ...newEvent, paymentNoteKn: e.target.value })
+                            }
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="event-create-bottom">
                     <label className="upload-trigger">
                       <Upload size={15} />
@@ -1393,7 +1580,10 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                             <strong>{evt.title}</strong>
                             <span>
                               {evt.dateLabel} •{' '}
-                              {evt.registrationOpen !== false ? 'Open' : 'Closed'}
+                              {evt.registrationOpen !== false ? 'Open' : 'Closed'} •{' '}
+                              {evt.paymentEnabled && Number(evt.registrationFee) > 0
+                                ? `Fee: ${formatInrAmount(evt.registrationFee)}`
+                                : 'No Fee'}
                             </span>
                           </div>
                           <div className="admin-row-btns">

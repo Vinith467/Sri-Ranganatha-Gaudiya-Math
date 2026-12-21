@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { uploadToCloudinary } from '../lib/cloudinary';
 import { formatAadhaarInput, getPadayatriSeniority } from '../lib/padayatraHelpers';
+import { formatInrAmount } from '../lib/razorpay';
 import {
   updateApplicationOfficeReview,
   updateEventApplication,
@@ -43,6 +44,14 @@ export function AdminApplicationDetailModal({
 
   const [officeStatus, setOfficeStatus] = useState(app.officeStatus || 'Pending');
   const [officeReasons, setOfficeReasons] = useState(app.officeReasons || '');
+  const initialPaymentStatus =
+    app.paymentStatus || (app.paymentRequired ? 'Pending' : 'Not Required');
+  const [paymentStatus, setPaymentStatus] = useState(initialPaymentStatus);
+  const [paymentAmount, setPaymentAmount] = useState(
+    app.paymentAmount !== undefined && app.paymentAmount !== null ? String(app.paymentAmount) : ''
+  );
+  const [paymentNote, setPaymentNote] = useState(app.paymentNote || '');
+  const [manualPaymentRef, setManualPaymentRef] = useState(app.razorpayPaymentId || '');
 
   const [newPhotoFile, setNewPhotoFile] = useState(null);
   const [showAdminCamera, setShowAdminCamera] = useState(false);
@@ -88,14 +97,26 @@ export function AdminApplicationDetailModal({
   const handleSaveOfficeReview = async () => {
     setSavingReview(true);
     try {
+      const nextPaymentSource =
+        paymentStatus === 'Paid' && !app.paymentVerified ? 'Manual / Office' : app.paymentSource;
       await updateApplicationOfficeReview(eventId, app.id, {
         officeStatus,
         officeReasons,
+        paymentStatus,
+        paymentAmount,
+        paymentNote,
+        paymentSource: nextPaymentSource,
+        razorpayPaymentId: manualPaymentRef,
       });
       onApplicationUpdated({
         ...app,
         officeStatus,
         officeReasons,
+        paymentStatus,
+        paymentAmount: paymentAmount !== '' ? Number(paymentAmount) : app.paymentAmount,
+        paymentNote: paymentNote.trim(),
+        paymentSource: nextPaymentSource,
+        razorpayPaymentId: manualPaymentRef.trim(),
       });
     } catch (err) {
       onError?.(err?.message || 'Failed to save office review.');
@@ -406,6 +427,49 @@ export function AdminApplicationDetailModal({
                   {app.selfDeclarationSignOff?.date || '—'}
                 </p>
               </div>
+              <div>
+                <small>Payment Details</small>
+                <p>
+                  <span
+                    className={`payment-status-pill status-${String(initialPaymentStatus)
+                      .toLowerCase()
+                      .replace(/\s+/g, '-')}`}
+                  >
+                    {initialPaymentStatus}
+                  </span>
+                  {Number(app.paymentAmount) > 0 && (
+                    <>
+                      {' • '}
+                      <strong>{formatInrAmount(app.paymentAmount)}</strong>
+                    </>
+                  )}
+                  {app.paymentVerified && ' • Verified via Razorpay'}
+                  {!app.paymentVerified && app.paymentSource === 'Manual / Office' && ' • Manual / Office'}
+                  {app.paymentMethod && ` • ${app.paymentMethod}`}
+                </p>
+                {(app.razorpayPaymentId || app.razorpayOrderId || app.paymentFailureReason || app.paymentNote) && (
+                  <p style={{ marginTop: '0.25rem', fontSize: '0.82rem', opacity: 0.9 }}>
+                    {app.razorpayPaymentId && (
+                      <>
+                        Payment ID: <strong className="cell-mono">{app.razorpayPaymentId}</strong>
+                        {' • '}
+                      </>
+                    )}
+                    {app.razorpayOrderId && (
+                      <>
+                        Order ID: <strong className="cell-mono">{app.razorpayOrderId}</strong>
+                        {' • '}
+                      </>
+                    )}
+                    {app.paymentFailureReason && (
+                      <span style={{ color: '#9f1239' }}>
+                        Failure: {app.paymentFailureReason}
+                      </span>
+                    )}
+                    {app.paymentNote && <>Note: {app.paymentNote}</>}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="office-use-box">
@@ -429,6 +493,48 @@ export function AdminApplicationDetailModal({
                     value={officeReasons}
                     onChange={(e) => setOfficeReasons(e.target.value)}
                     placeholder="Optional reasons or committee notes"
+                  />
+                </label>
+                <label className="field-group">
+                  <span>Payment Status</span>
+                  <select
+                    value={paymentStatus}
+                    onChange={(e) => setPaymentStatus(e.target.value)}
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Failed">Failed</option>
+                    <option value="Waived">Waived</option>
+                    <option value="Refunded">Refunded</option>
+                    <option value="Not Required">Not Required</option>
+                  </select>
+                </label>
+                <label className="field-group">
+                  <span>Amount (₹ INR)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={paymentAmount}
+                    onChange={(e) => setPaymentAmount(e.target.value)}
+                    placeholder="e.g., 500"
+                  />
+                </label>
+                <label className="field-group">
+                  <span>Payment ID / Receipt / UTR</span>
+                  <input
+                    type="text"
+                    value={manualPaymentRef}
+                    onChange={(e) => setManualPaymentRef(e.target.value)}
+                    placeholder="Auto-filled by Razorpay or enter cash/UTR ref"
+                  />
+                </label>
+                <label className="field-group">
+                  <span>Payment Notes</span>
+                  <input
+                    type="text"
+                    value={paymentNote}
+                    onChange={(e) => setPaymentNote(e.target.value)}
+                    placeholder="e.g., Paid cash at office / UPI verified"
                   />
                 </label>
               </div>

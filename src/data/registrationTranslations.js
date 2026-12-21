@@ -168,6 +168,30 @@ export const REGISTRATION_TEXT = {
       'Your Consent Declaration and Padayatra Application have been recorded for this event. Please note your application reference number below.',
     appNumberLabel: 'Application Reference No.',
     closeBtn: 'Done & Close',
+    paymentSectionTitle: 'Registration Fee (Razorpay Online Payment)',
+    paymentSectionHint:
+      'Your application will be saved first, then Razorpay checkout opens so you can pay safely via UPI (GPay / PhonePe / Paytm), Cards, or Netbanking.',
+    paymentFeeLabel: 'Registration Fee',
+    submitAndPayBtn: 'Submit & Pay',
+    payNowBtn: 'Pay Now',
+    retryPaymentBtn: 'Retry Payment',
+    openingPayment: 'Opening Razorpay...',
+    verifyingPayment: 'Verifying payment securely...',
+    paymentStatusLabel: 'Payment Status',
+    paymentIdLabel: 'Payment ID',
+    paymentOrderLabel: 'Order ID',
+    paymentMethodLabel: 'Payment Mode',
+    paymentPaidBadge: 'Paid & Verified',
+    paymentPendingBadge: 'Payment Pending',
+    paymentFailedBadge: 'Payment Failed',
+    paymentPaidHint:
+      'Your registration fee has been received and verified. You may print this receipt for your records.',
+    paymentPendingHint:
+      'Your application is safely saved! Complete the payment below to confirm your registration.',
+    paymentFailedHint:
+      'Your application is saved, but the payment did not go through. Please retry below.',
+    paymentSavedNoSyncNote:
+      'Payment succeeded and was verified! Admin dashboard sync is pending server configuration.',
   },
   kn: {
     backToEvents: 'ಕಾರ್ಯಕ್ರಮಗಳಿಗೆ ಹಿಂತಿರುಗಿ',
@@ -338,5 +362,29 @@ export const REGISTRATION_TEXT = {
       'ನಿಮ್ಮ ಸಮ್ಮತಿ ಘೋಷಣೆ ಮತ್ತು ಪಾದಯಾತ್ರೆ ಅರ್ಜಿಯನ್ನು ಈ ಕಾರ್ಯಕ್ರಮಕ್ಕಾಗಿ ದಾಖಲಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೆಳಗಿನ ಅರ್ಜಿ ಸಂಖ್ಯೆಯನ್ನು ಗುರುತಿಸಿಕೊಳ್ಳಿ.',
     appNumberLabel: 'ಅರ್ಜಿ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ',
     closeBtn: 'ಮುಚ್ಚಿ',
+    paymentSectionTitle: 'ನೋಂದಣಿ ಶುಲ್ಕ (Razorpay ಆನ್‌ಲೈನ್ ಪಾವತಿ)',
+    paymentSectionHint:
+      'ಮೊದಲು ನಿಮ್ಮ ಅರ್ಜಿಯನ್ನು ಉಳಿಸಲಾಗುತ್ತದೆ, ನಂತರ UPI (GPay / PhonePe / Paytm), ಕಾರ್ಡ್ ಅಥವಾ ನೆಟ್‌ಬ್ಯಾಂಕಿಂಗ್ ಮೂಲಕ ಪಾವತಿಸಲು Razorpay ತೆರೆಯುತ್ತದೆ.',
+    paymentFeeLabel: 'ನೋಂದಣಿ ಶುಲ್ಕ',
+    submitAndPayBtn: 'ಸಲ್ಲಿಸಿ ಮತ್ತು ಪಾವತಿಸಿ',
+    payNowBtn: 'ಈಗಲೇ ಪಾವತಿಸಿ',
+    retryPaymentBtn: 'ಮತ್ತೆ ಪಾವತಿ ಪ್ರಯತ್ನಿಸಿ',
+    openingPayment: 'Razorpay ತೆರೆಯಲಾಗುತ್ತಿದೆ...',
+    verifyingPayment: 'ಪಾವತಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
+    paymentStatusLabel: 'ಪಾವತಿ ಸ್ಥಿತಿ',
+    paymentIdLabel: 'ಪಾವತಿ ಐಡಿ',
+    paymentOrderLabel: 'ಆರ್ಡರ್ ಐಡಿ',
+    paymentMethodLabel: 'ಪಾವತಿ ವಿಧಾನ',
+    paymentPaidBadge: 'ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿದೆ',
+    paymentPendingBadge: 'ಪಾವತಿ ಬಾಕಿ ಇದೆ',
+    paymentFailedBadge: 'ಪಾವತಿ ವಿಫಲವಾಗಿದೆ',
+    paymentPaidHint:
+      'ನಿಮ್ಮ ನೋಂದಣಿ ಶುಲ್ಕವನ್ನು ಸ್ವೀಕರಿಸಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ. ಈ ರಶೀದಿಯನ್ನು ಮುದ್ರಿಸಿ ಇಟ್ಟುಕೊಳ್ಳಬಹುದು.',
+    paymentPendingHint:
+      'ನಿಮ್ಮ ಅರ್ಜಿ ಸುರಕ್ಷಿತವಾಗಿ ಉಳಿದಿದೆ! ನೋಂದಣಿ ದೃಢೀಕರಿಸಲು ಕೆಳಗೆ ಪಾವತಿ ಪೂರ್ಣಗೊಳಿಸಿ.',
+    paymentFailedHint:
+      'ನಿಮ್ಮ ಅರ್ಜಿ ಉಳಿದಿದೆ, ಆದರೆ ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಳಗೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    paymentSavedNoSyncNote:
+      'ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ! ಆಡಳಿತ ಫಲಕದ ಸಿಂಕ್ ಸರ್ವರ್ ಸೆಟ್ಟಿಂಗ್‌ಗೆ ಬಾಕಿ ಇದೆ.',
   },
 };
