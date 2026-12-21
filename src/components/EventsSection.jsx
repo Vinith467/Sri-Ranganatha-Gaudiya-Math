@@ -1,20 +1,77 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Award,
   Calendar,
+  Check,
   Clock,
   Crown,
   Gift,
+  Link2,
   MapPin,
   Medal,
+  MessageCircle,
   Navigation,
+  Share2,
   Sparkles,
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { UI_TRANSLATIONS } from '../data/translations';
 import { CloudinaryImage } from './CloudinaryImage';
 import { LotusDivider } from './SacredMotifs';
+
+function getEventShareUrl(eventId, lang) {
+  let origin = 'https://www.srgmutt.com';
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    // Use canonical www host to avoid a 308 redirect that can break preview crawlers
+    origin =
+      window.location.hostname === 'srgmutt.com'
+        ? 'https://www.srgmutt.com'
+        : window.location.origin;
+  }
+  const params = new URLSearchParams();
+  if (eventId) params.set('id', eventId);
+  if (lang === 'kn') params.set('lang', 'kn');
+  return `${origin}/api/event-share?${params.toString()}`;
+}
+
+function getEventThumbnailUrl(imagePublicId) {
+  const raw = String(imagePublicId || '').trim();
+  if (raw.startsWith('https://res.cloudinary.com/') && raw.includes('/image/upload/')) {
+    if (/\/image\/upload\/v\d+\//.test(raw)) {
+      return raw.replace(
+        '/image/upload/',
+        '/image/upload/f_jpg,q_auto:good,w_1200,h_630,c_fill,g_auto/'
+      );
+    }
+    return raw;
+  }
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return '';
+}
+
+function buildEventShareMessage(details, t, shareUrl) {
+  const cleanTitle = String(details.title || '').trim();
+  const cleanDate = String(details.dateLabel || '').trim();
+  const cleanTime = String(details.timeLabel || '').trim();
+  const cleanLocation = String(details.location || '').trim();
+  const cleanDescription = String(details.description || '').trim();
+  const scheduleLine = [cleanDate, cleanTime].filter(Boolean).join(' • ');
+  const prompt = details.isOpen ? t.shareRegisterPrompt : t.shareViewPrompt;
+
+  return [
+    `*${cleanTitle}*`,
+    scheduleLine ? `${t.shareDateLabel} ${scheduleLine}` : '',
+    cleanLocation ? `${t.shareVenueLabel} ${cleanLocation}` : '',
+    '',
+    t.shareInvite + (cleanDescription ? `\n\n${cleanDescription}` : ''),
+    '',
+    prompt,
+    shareUrl,
+  ]
+    .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+    .join('\n');
+}
 
 function formatRankNumber(num) {
   return String(num).padStart(2, '0');
@@ -146,10 +203,103 @@ function EventSponsorsShowcase({ topSponsors = [], t }) {
 export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
   const { lang } = useLanguage();
   const t = UI_TRANSLATIONS[lang].eventsSection;
+  const [copiedId, setCopiedId] = useState('');
+  const canNativeShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const isSingle = events.length === 1;
   const anyHasSponsors = events.some(
     (evt) => Array.isArray(evt.topSponsors) && evt.topSponsors.length > 0
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sharedId = new URLSearchParams(window.location.search).get('event');
+    if (!sharedId) return;
+    const cards = document.querySelectorAll('[data-event-id]');
+    const targetCard = Array.from(cards).find(
+      (el) => el.getAttribute('data-event-id') === sharedId
+    );
+    if (targetCard) {
+      targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [events]);
+
+  const handleShareWhatsApp = (e, details) => {
+    e.stopPropagation();
+    const shareUrl = getEventShareUrl(details.id, lang);
+    const message = buildEventShareMessage(details, t, shareUrl);
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleNativeShare = async (e, details) => {
+    e.stopPropagation();
+    const shareUrl = getEventShareUrl(details.id, lang);
+    const message = buildEventShareMessage(details, t, shareUrl);
+    const cleanTitle = String(details.title || '').trim();
+
+    try {
+      const thumbUrl = getEventThumbnailUrl(details.imagePublicId);
+      if (thumbUrl && typeof navigator.canShare === 'function') {
+        try {
+          const res = await fetch(thumbUrl);
+          if (res.ok) {
+            const blob = await res.blob();
+            const ext = blob.type.includes('png') ? 'png' : 'jpg';
+            const file = new File([blob], `event-${details.id || 'share'}.${ext}`, {
+              type: blob.type || 'image/jpeg',
+            });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                files: [file],
+                title: cleanTitle,
+                text: message,
+              });
+              return;
+            }
+          }
+        } catch {
+          // Fall through to link-only native share
+        }
+      }
+
+      await navigator.share({
+        title: cleanTitle,
+        text: message.replace(`\n${shareUrl}`, ''),
+        url: shareUrl,
+      });
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        handleCopyShareLink(e, details);
+      }
+    }
+  };
+
+  const handleCopyShareLink = async (e, details) => {
+    e.stopPropagation();
+    const shareUrl = getEventShareUrl(details.id, lang);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = shareUrl;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+      setCopiedId(details.id);
+      setTimeout(() => {
+        setCopiedId((prev) => (prev === details.id ? '' : prev));
+      }, 2500);
+    } catch {
+      window.prompt('Copy event link:', shareUrl);
+    }
+  };
 
   return (
     <section id="events" className="section">
@@ -187,10 +337,22 @@ export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
                 ? evt.topSponsors.slice(0, 10)
                 : [];
               const hasEventSponsors = topSponsors.length > 0;
+              const isCopied = copiedId === evt.id;
+              const shareDetails = {
+                id: evt.id,
+                title,
+                description,
+                dateLabel,
+                timeLabel,
+                location,
+                imagePublicId: evt.imagePublicId,
+                isOpen,
+              };
 
               const eventCard = (
                 <article
                   key={hasEventSponsors ? undefined : evt.id}
+                  data-event-id={evt.id}
                   className={`math-event-card ${
                     isSingle && !hasEventSponsors ? 'is-featured-horizontal' : ''
                   } ${isOpen ? 'is-clickable' : ''}`}
@@ -270,6 +432,35 @@ export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
                           <Navigation size={14} /> {t.routeProgressBtn}
                         </button>
                       )}
+                    </div>
+
+                    <div className="festival-share-bar event-share-bar">
+                      <button
+                        type="button"
+                        className="festival-share-btn is-whatsapp"
+                        onClick={(e) => handleShareWhatsApp(e, shareDetails)}
+                      >
+                        <MessageCircle size={14} />
+                        <span>{t.shareWhatsApp}</span>
+                      </button>
+                      {canNativeShare && (
+                        <button
+                          type="button"
+                          className="festival-share-btn is-share"
+                          onClick={(e) => handleNativeShare(e, shareDetails)}
+                        >
+                          <Share2 size={14} />
+                          <span>{t.shareMore}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`festival-share-btn is-copy ${isCopied ? 'is-copied' : ''}`}
+                        onClick={(e) => handleCopyShareLink(e, shareDetails)}
+                      >
+                        {isCopied ? <Check size={14} /> : <Link2 size={14} />}
+                        <span>{isCopied ? t.linkCopied : t.copyLink}</span>
+                      </button>
                     </div>
                   </div>
                 </article>

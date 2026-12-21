@@ -48,6 +48,16 @@ export const UI_TRANSLATIONS = {
       sponsorTierBronze: 'Senior Patron',
       sponsorTierSeva: 'Seva Patron',
       sponsorItemsPrefix: 'Sponsored:',
+      shareWhatsApp: 'WhatsApp',
+      shareMore: 'Share',
+      copyLink: 'Copy Link',
+      linkCopied: 'Copied!',
+      shareInvite:
+        'Warmly inviting you and your family to join this upcoming event at Sri Ranganatha Gaudiya Mutt.',
+      shareRegisterPrompt: 'Register / View details:',
+      shareViewPrompt: 'View details:',
+      shareDateLabel: 'Date:',
+      shareVenueLabel: 'Venue:',
     },
     festivalsSection: {
       kicker: 'Utsava & Satsang',
@@ -193,6 +203,16 @@ export const UI_TRANSLATIONS = {
       sponsorTierBronze: 'ಹಿರಿಯ ದಾತರು',
       sponsorTierSeva: 'ಸೇವಾ ದಾತರು',
       sponsorItemsPrefix: 'ಪ್ರಾಯೋಜಿತ ವಸ್ತುಗಳು:',
+      shareWhatsApp: 'ವಾಟ್ಸಾಪ್',
+      shareMore: 'ಹಂಚಿಕೊಳ್ಳಿ',
+      copyLink: 'ಲಿಂಕ್ ನಕಲಿಸಿ',
+      linkCopied: 'ನಕಲಾಗಿದೆ!',
+      shareInvite:
+        'ಶ್ರೀ ರಂಗನಾಥ ಗೌಡೀಯ ಮಠದಲ್ಲಿ ನಡೆಯುವ ಈ ಮುಂಬರುವ ಕಾರ್ಯಕ್ರಮದಲ್ಲಿ ತಮ್ಮ ಕುಟುಂಬ ಮತ್ತು ಸ್ನೇಹಿತರೊಂದಿಗೆ ಪಾಲ್ಗೊಳ್ಳಲು ಆದರದ ಆಹ್ವಾನ.',
+      shareRegisterPrompt: 'ನೋಂದಣಿ / ಸಂಪೂರ್ಣ ವಿವರಗಳಿಗಾಗಿ:',
+      shareViewPrompt: 'ಸಂಪೂರ್ಣ ವಿವರಗಳಿಗಾಗಿ:',
+      shareDateLabel: 'ದಿನಾಂಕ:',
+      shareVenueLabel: 'ಸ್ಥಳ:',
     },
     festivalsSection: {
       kicker: 'ಉತ್ಸವ ಮತ್ತು ಸತ್ಸಂಗ',

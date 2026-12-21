@@ -1039,6 +1039,21 @@ img {
   border-color: #22c55e;
 }
 
+.festival-share-btn.is-share {
+  background: #fdf6f0;
+  border: 1px solid rgba(111, 29, 27, 0.28);
+  color: var(--maroon-deep);
+}
+
+.festival-share-btn.is-share:hover {
+  background: #f8e8e4;
+  border-color: var(--maroon);
+}
+
+.event-share-bar {
+  margin-top: 0.75rem;
+}
+
 .festival-share-btn.is-copy {
   background: #faf5ec;
   border: 1px solid var(--border-warm);
