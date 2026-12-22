@@ -95,37 +95,43 @@ export default async function handler(req, res) {
 
   const now = new Date();
   let savedToFirestore = false;
+  let saveError = '';
 
   if (hasServiceAccount()) {
-    await patchFirestoreFieldsAdmin(
-      `events/${encodeURIComponent(cleanEventId)}/applications/${encodeURIComponent(
-        cleanAppId
-      )}`,
-      {
-        paymentRequired: true,
-        paymentStatus: 'Paid',
-        paymentVerified: true,
-        paymentSource: 'Razorpay',
-        razorpayOrderId: cleanOrderId,
-        razorpayPaymentId: cleanPaymentId,
-        paymentMethod,
-        ...(amountInr !== undefined ? { paymentAmount: amountInr } : {}),
-        paymentCurrency: 'INR',
-        paymentEmail,
-        paymentContact,
-        paymentFailureReason: '',
-        paidAt: now,
-        paymentUpdatedAt: now,
-      }
-    );
-    savedToFirestore = true;
+    try {
+      await patchFirestoreFieldsAdmin(
+        `events/${encodeURIComponent(cleanEventId)}/applications/${encodeURIComponent(
+          cleanAppId
+        )}`,
+        {
+          paymentRequired: true,
+          paymentStatus: 'Paid',
+          paymentVerified: true,
+          paymentSource: 'Razorpay',
+          razorpayOrderId: cleanOrderId,
+          razorpayPaymentId: cleanPaymentId,
+          paymentMethod,
+          ...(amountInr !== undefined ? { paymentAmount: amountInr } : {}),
+          paymentCurrency: 'INR',
+          paymentEmail,
+          paymentContact,
+          paymentFailureReason: '',
+          paidAt: now,
+          paymentUpdatedAt: now,
+        }
+      );
+      savedToFirestore = true;
+    } catch (err) {
+      saveError = err?.message || 'Unknown Firestore update error';
+      console.error('payment-verify Firestore update failed:', saveError);
+    }
   } else {
     console.warn(
-      'Payment verified, but FIREBASE_SERVICE_ACCOUNT_JSON is missing so Firestore was not updated.'
+      'Payment verified, but Firebase service account env vars are missing so Firestore was not updated.'
     );
   }
 
-  return res.status(200).json({
+  return res.status(saveError ? 500 : 200).json({
     verified: true,
     savedToFirestore,
     paymentStatus: 'Paid',
@@ -134,8 +140,10 @@ export default async function handler(req, res) {
     paymentMethod,
     amountInr,
     paidAt: now.toISOString(),
-    warning: savedToFirestore
-      ? undefined
-      : 'Payment verified, but FIREBASE_SERVICE_ACCOUNT_JSON is not set in Vercel to auto-update Admin Panel.',
+    error: saveError ? `Payment verified, but Firestore update failed: ${saveError}` : undefined,
+    warning:
+      !savedToFirestore && !saveError
+        ? 'Payment verified, but Firebase service account env vars are not set in Vercel to auto-update Admin Panel.'
+        : undefined,
   });
 }

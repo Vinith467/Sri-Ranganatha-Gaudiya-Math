@@ -58,6 +58,11 @@ export default async function handler(req, res) {
     }
 
     const amountPaise = Math.round(feeInr * 100);
+    if (!Number.isInteger(amountPaise) || amountPaise < 100) {
+      return res.status(400).json({
+        error: 'Registration fee must be at least ₹1 (100 paise) for Razorpay orders.',
+      });
+    }
     const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
 
     const rzpResponse = await fetch('https://api.razorpay.com/v1/orders', {
@@ -79,9 +84,16 @@ export default async function handler(req, res) {
       }),
     });
 
-    const rzpData = await rzpResponse.json();
+    const rzpData = await rzpResponse.json().catch(() => ({}));
+    if (rzpResponse.status === 401) {
+      return res.status(401).json({
+        error:
+          rzpData?.error?.description ||
+          'Razorpay authentication failed. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.',
+      });
+    }
     if (!rzpResponse.ok || !rzpData?.id) {
-      return res.status(502).json({
+      return res.status(500).json({
         error: rzpData?.error?.description || 'Could not create Razorpay order.',
       });
     }

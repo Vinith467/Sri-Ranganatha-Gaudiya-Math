@@ -11,6 +11,35 @@ function base64UrlEncode(input) {
     .replace(/=+$/g, '');
 }
 
+function normalizeEnvValue(raw) {
+  let val = String(raw || '').trim();
+  if (val.endsWith(',')) val = val.slice(0, -1).trim();
+  if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    val = val.slice(1, -1);
+  }
+  return val.trim();
+}
+
+function normalizePrivateKey(raw) {
+  let key = normalizeEnvValue(raw);
+  // Handle double-escaped newlines and Windows line endings from Vercel env vars
+  key = key
+    .replace(/\\\\r\\\\n/g, '\n')
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .trim();
+  // Ensure PEM header/footer have proper line breaks if pasted flattened
+  if (key.includes('-----BEGIN PRIVATE KEY-----') && !key.includes('\n')) {
+    key = key
+      .replace('-----BEGIN PRIVATE KEY-----', '-----BEGIN PRIVATE KEY-----\n')
+      .replace('-----END PRIVATE KEY-----', '\n-----END PRIVATE KEY-----')
+      .trim();
+  }
+  return key;
+}
+
 function getServiceAccountConfig() {
   const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   if (rawJson) {
@@ -23,7 +52,7 @@ function getServiceAccountConfig() {
             process.env.VITE_FIREBASE_PROJECT_ID ||
             'sri-ranganatha-gaudiya-math',
           clientEmail: parsed.client_email,
-          privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+          privateKey: normalizePrivateKey(parsed.private_key),
         };
       }
     } catch {
@@ -31,14 +60,15 @@ function getServiceAccountConfig() {
     }
   }
 
-  const clientEmail = String(process.env.FIREBASE_CLIENT_EMAIL || '').trim();
-  const privateKey = String(process.env.FIREBASE_PRIVATE_KEY || '')
-    .trim()
-    .replace(/\\n/g, '\n');
+  const clientEmail = normalizeEnvValue(process.env.FIREBASE_CLIENT_EMAIL);
+  const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
 
   if (clientEmail && privateKey) {
     return {
-      projectId: process.env.VITE_FIREBASE_PROJECT_ID || 'sri-ranganatha-gaudiya-math',
+      projectId:
+        normalizeEnvValue(process.env.VITE_FIREBASE_PROJECT_ID) ||
+        normalizeEnvValue(process.env.FIREBASE_PROJECT_ID) ||
+        'sri-ranganatha-gaudiya-math',
       clientEmail,
       privateKey,
     };
