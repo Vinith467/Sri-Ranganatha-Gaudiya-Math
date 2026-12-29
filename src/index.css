@@ -340,6 +340,7 @@ img {
 }
 
 .hero-top-banner {
+  position: relative;
   width: 100%;
   background: #231210;
   border-bottom: 3px solid rgba(200, 138, 46, 0.55);
@@ -355,6 +356,32 @@ img {
   object-fit: cover;
   object-position: center;
   display: block;
+}
+
+.hero-video-audio-btn {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 240, 210, 0.55);
+  background: rgba(35, 18, 16, 0.72);
+  color: #fff8ed;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.hero-video-audio-btn:hover {
+  background: rgba(110, 29, 33, 0.9);
+  transform: translateY(-1px);
 }
 
 .hero-section {

@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Calendar, Clock, HeartHandshake } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, Clock, HeartHandshake, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { UI_TRANSLATIONS } from '../data/translations';
 import { CloudinaryImage } from './CloudinaryImage';
@@ -17,18 +17,75 @@ export function HeroSection({ siteInfo }) {
   const { lang } = useLanguage();
   const t = UI_TRANSLATIONS[lang];
   const isOpen = useMemo(() => getDarshanStatus(), []);
+  const videoRef = useRef(null);
+  const [isMuted, setIsMuted] = useState(true);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let cancelled = false;
+    video.loop = true;
+    video.muted = false;
+
+    const tryPlayWithAudio = async () => {
+      try {
+        await video.play();
+        if (!cancelled) setIsMuted(false);
+      } catch {
+        // Browser blocked unmuted autoplay; fall back to muted loop so video plays immediately
+        video.muted = true;
+        if (!cancelled) setIsMuted(true);
+        try {
+          await video.play();
+        } catch {
+          // Ignore if autoplay is fully disabled
+        }
+      }
+    };
+
+    tryPlayWithAudio();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleAudio = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const nextMuted = !isMuted;
+    video.muted = nextMuted;
+    setIsMuted(nextMuted);
+    if (!nextMuted) {
+      video.play().catch(() => {});
+    }
+  };
 
   return (
     <section id="home" className="hero-wrapper">
       <div className="hero-top-banner">
-        <img
-          src="/images/hero1.webp"
-          alt="Pancha-Tattva Harinam Sankirtan at Sri Ranganatha Gaudiya Mutt"
+        <video
+          ref={videoRef}
+          src="/video/herobannervideo.mp4"
+          poster="/images/hero1.webp"
           className="hero-top-banner-img"
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
+          autoPlay
+          loop
+          playsInline
+          preload="metadata"
+          aria-label="Sri Ranganatha Gaudiya Mutt hero banner video"
         />
+        <button
+          type="button"
+          className="hero-video-audio-btn"
+          onClick={toggleAudio}
+          aria-label={isMuted ? 'Unmute hero banner video' : 'Mute hero banner video'}
+          title={isMuted ? 'Turn sound on' : 'Mute sound'}
+        >
+          {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          <span>{isMuted ? 'Sound On' : 'Mute'}</span>
+        </button>
       </div>
 
       <div className="hero-section">
