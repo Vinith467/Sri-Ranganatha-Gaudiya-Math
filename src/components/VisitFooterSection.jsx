@@ -111,6 +111,12 @@ export function VisitFooterSection({ siteInfo }) {
             <span>
               © {CURRENT_YEAR} {root.siteName}. {t.copyright}
             </span>
+            <nav className="footer-policy-links" aria-label="Legal and policy links">
+              <a href="#privacy">Privacy Policy</a>
+              <a href="#terms">Terms &amp; Conditions</a>
+              <a href="#refund">Refund &amp; Cancellation</a>
+              <a href="#contact">Contact Us</a>
+            </nav>
             <span className="footer-invocation">{root.invocation}</span>
           </div>
         </div>

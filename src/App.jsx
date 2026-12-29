@@ -26,6 +26,15 @@ import { VisitFooterSection } from './components/VisitFooterSection';
 import { EventRegistrationPage } from './components/EventRegistrationPage';
 import { EventLiveRoutePage } from './components/EventLiveRoutePage';
 import { AdminPortal } from './components/AdminPortal';
+import { PolicyPages } from './components/PolicyPages';
+
+const VALID_POLICY_HASHES = ['privacy', 'terms', 'refund', 'contact'];
+
+function getPolicyFromHash() {
+  if (typeof window === 'undefined') return '';
+  const clean = (window.location.hash || '').replace(/^#\/?/, '').split(/[/?#]/)[0].toLowerCase();
+  return VALID_POLICY_HASHES.includes(clean) ? clean : '';
+}
 
 function isAdminHash() {
   if (typeof window === 'undefined') return false;
@@ -89,12 +98,14 @@ function AppContent() {
 
   const [selectedEvent, setSelectedEvent] = useState(() => loadActiveRegistrationEvent());
   const [routeEventId, setRouteEventId] = useState(() => getRouteEventIdFromHash());
+  const [activePolicy, setActivePolicy] = useState(() => getPolicyFromHash());
   const [isAdminOpen, setIsAdminOpen] = useState(() => isAdminHash());
 
   useEffect(() => {
     const handleHashChange = () => {
       setIsAdminOpen(isAdminHash());
       setRouteEventId(getRouteEventIdFromHash());
+      setActivePolicy(getPolicyFromHash());
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -192,6 +203,25 @@ function AppContent() {
       <EventRegistrationPage
         event={selectedEvent}
         onBack={closeEventRegistration}
+      />
+    );
+  }
+
+  if (activePolicy) {
+    return (
+      <PolicyPages
+        activePolicy={activePolicy}
+        siteInfo={landingData.siteInfo}
+        onSelectPolicy={(policyId) => {
+          window.location.hash = `#${policyId}`;
+          setActivePolicy(policyId);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onBack={() => {
+          window.history.replaceState(null, '', '#home');
+          setActivePolicy('');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
     );
   }
