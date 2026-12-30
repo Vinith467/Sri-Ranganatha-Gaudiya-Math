@@ -2732,7 +2732,8 @@ img {
 .admin-row-btns {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 /* Application Detail Viewer */
@@ -5927,6 +5928,7 @@ img {
   flex-direction: column;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   background: #0b0706;
 }
 
@@ -5980,4 +5982,122 @@ img {
   border: none;
   object-fit: contain;
   background: #000;
+}
+
+.admin-video-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.admin-events-split,
+.create-event-form,
+.existing-events-list,
+.admin-event-row {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-event-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.admin-event-row strong,
+.admin-event-row span {
+  overflow-wrap: anywhere;
+}
+
+.policy-content,
+.policy-contact-item p {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  .create-event-form,
+  .existing-events-list {
+    padding: 0.9rem;
+  }
+
+  .event-create-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .event-create-bottom .upload-trigger,
+  .event-create-bottom .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .admin-video-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-video-controls .upload-trigger,
+  .admin-video-url-input {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .admin-event-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-row-btns {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .admin-row-btns .btn {
+    flex: 1 1 calc(50% - 0.3rem);
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .event-card-actions .event-action-btn,
+  .event-card-actions .event-video-btn,
+  .event-card-actions .event-route-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .policy-topbar-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.75rem 0;
+  }
+
+  .policy-main {
+    padding-top: 1.25rem;
+  }
+
+  .policy-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .policy-tab-btn {
+    width: 100%;
+    text-align: center;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.8rem;
+  }
+
+  .policy-card {
+    padding: 1.15rem;
+  }
+
+  .policy-contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-policy-links {
+    gap: 0.45rem 0.85rem;
+  }
 }

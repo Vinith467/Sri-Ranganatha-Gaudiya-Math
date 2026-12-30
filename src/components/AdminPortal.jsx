@@ -155,6 +155,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [existingImagePublicId, setExistingImagePublicId] = useState('');
   const [bannerFile, setBannerFile] = useState(null);
   const [videoFile, setVideoFile] = useState(null);
+  const [videoUploadPct, setVideoUploadPct] = useState(null);
   const [creatingEvent, setCreatingEvent] = useState(false);
   const [autoTranslateEnabled, setAutoTranslateEnabled] = useState(true);
   const [translatingAll, setTranslatingAll] = useState(false);
@@ -545,9 +546,13 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
 
       let videoUrl = String(newEvent.videoUrl || '').trim();
       if (videoFile) {
+        setVideoUploadPct(0);
         const uploadedVideo = await uploadToCloudinary(
           videoFile,
-          'sri-ranganatha-gaudiya-math/event-videos'
+          'sri-ranganatha-gaudiya-math/event-videos',
+          {
+            onProgress: (pct) => setVideoUploadPct(pct),
+          }
         );
         videoUrl = uploadedVideo.secure_url;
       }
@@ -575,6 +580,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
     } catch (err) {
       setAdminNotice(err?.message || 'Could not save event.');
     } finally {
+      setVideoUploadPct(null);
       setCreatingEvent(false);
     }
   };
@@ -1569,7 +1575,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                         <Upload size={15} />
                         <span>
                           {videoFile
-                            ? videoFile.name
+                            ? `${videoFile.name} (${Math.max(1, Math.round(videoFile.size / (1024 * 1024)))} MB)`
                             : newEvent.videoUrl
                               ? 'Replace Video File (MP4 / WebM)'
                               : 'Upload Video File (MP4 / WebM)'}
@@ -1591,6 +1597,10 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                         }
                       />
                     </div>
+                    <p className="admin-video-hint">
+                      Direct upload works best for videos under 95 MB. For longer HD videos, upload
+                      to YouTube (Unlisted or Public) and paste the link above.
+                    </p>
                   </div>
 
                   <div className="event-create-bottom">
@@ -1624,9 +1634,11 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
 
                     <button type="submit" className="btn btn-primary" disabled={creatingEvent}>
                       {creatingEvent
-                        ? editingEventId
-                          ? 'Saving Changes...'
-                          : 'Publishing...'
+                        ? videoUploadPct !== null
+                          ? `Uploading Video... ${videoUploadPct}%`
+                          : editingEventId
+                            ? 'Saving Changes...'
+                            : 'Publishing...'
                         : editingEventId
                           ? 'Save Changes'
                           : 'Publish Event'}
