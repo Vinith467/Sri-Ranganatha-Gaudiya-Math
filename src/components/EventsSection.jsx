@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -9,11 +9,14 @@ import {
   Gift,
   Link2,
   MapPin,
+  Maximize2,
   Medal,
   MessageCircle,
   Navigation,
+  Play,
   Share2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
 import { UI_TRANSLATIONS } from '../data/translations';
@@ -201,10 +204,110 @@ function EventSponsorsShowcase({ topSponsors = [], t }) {
   );
 }
 
+function getYouTubeEmbedUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  const match = raw.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+  );
+  return match?.[1]
+    ? `https://www.youtube.com/embed/${match[1]}?autoplay=1&rel=0`
+    : '';
+}
+
+function EventVideoModal({ video, onClose }) {
+  const mediaContainerRef = useRef(null);
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [onClose]);
+
+  if (!video?.url) return null;
+
+  const ytEmbedUrl = getYouTubeEmbedUrl(video.url);
+
+  const handleFullscreen = () => {
+    const el = mediaContainerRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else if (el.requestFullscreen) {
+      el.requestFullscreen().catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+  };
+
+  return (
+    <div
+      className="event-video-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={video.title || 'Event video'}
+      onClick={onClose}
+    >
+      <div
+        className="event-video-modal-shell"
+        ref={mediaContainerRef}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="event-video-modal-bar">
+          <strong>{video.title || 'Event Highlights'}</strong>
+          <div className="event-video-modal-actions">
+            <button
+              type="button"
+              className="event-video-icon-btn"
+              onClick={handleFullscreen}
+              aria-label="Toggle full screen"
+              title="Full screen"
+            >
+              <Maximize2 size={18} />
+            </button>
+            <button
+              type="button"
+              className="event-video-icon-btn"
+              onClick={onClose}
+              aria-label="Close video"
+              title="Close"
+            >
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        <div className="event-video-modal-body">
+          {ytEmbedUrl ? (
+            <iframe
+              src={ytEmbedUrl}
+              title={video.title || 'Event video'}
+              className="event-video-player"
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allowFullScreen
+            />
+          ) : (
+            <video
+              src={video.url}
+              className="event-video-player"
+              controls
+              autoPlay
+              playsInline
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
   const { lang } = useLanguage();
   const t = UI_TRANSLATIONS[lang].eventsSection;
   const [copiedId, setCopiedId] = useState('');
+  const [activeVideo, setActiveVideo] = useState(null);
   const canNativeShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const isSingle = events.length === 1;
@@ -438,6 +541,19 @@ export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
                           <Navigation size={14} /> {t.routeProgressBtn}
                         </button>
                       )}
+
+                      {evt.videoUrl && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm event-video-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveVideo({ url: evt.videoUrl, title });
+                          }}
+                        >
+                          <Play size={14} /> {lang === 'kn' ? 'ವಿಡಿಯೋ ನೋಡಿ' : 'Watch Video'}
+                        </button>
+                      )}
                     </div>
 
                     <div className="festival-share-bar event-share-bar">
@@ -486,6 +602,13 @@ export function EventsSection({ events = [], onSelectEvent, onOpenRoute }) {
           </div>
         )}
       </div>
+
+      {activeVideo && (
+        <EventVideoModal
+          video={activeVideo}
+          onClose={() => setActiveVideo(null)}
+        />
+      )}
     </section>
   );
 }

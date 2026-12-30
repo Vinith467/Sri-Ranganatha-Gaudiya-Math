@@ -35,6 +35,7 @@ import {
   Trash2,
   Upload,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
@@ -101,6 +102,7 @@ const EMPTY_EVENT_FORM = {
   registrationFee: '',
   paymentNote: '',
   paymentNoteKn: '',
+  videoUrl: '',
 };
 
 const VALID_ADMIN_TABS = ['applications', 'sponsors', 'route', 'events', 'festivals'];
@@ -152,6 +154,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
   const [editingEventId, setEditingEventId] = useState(null);
   const [existingImagePublicId, setExistingImagePublicId] = useState('');
   const [bannerFile, setBannerFile] = useState(null);
+  const [videoFile, setVideoFile] = useState(null);
   const [creatingEvent, setCreatingEvent] = useState(false);
   const [autoTranslateEnabled, setAutoTranslateEnabled] = useState(true);
   const [translatingAll, setTranslatingAll] = useState(false);
@@ -404,6 +407,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
     setEditingEventId(evt.id);
     setExistingImagePublicId(evt.imagePublicId || '');
     setBannerFile(null);
+    setVideoFile(null);
     setNewEvent({
       title: evt.title || '',
       titleKn: evt.titleKn || '',
@@ -423,6 +427,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
           : '',
       paymentNote: evt.paymentNote || '',
       paymentNoteKn: evt.paymentNoteKn || '',
+      videoUrl: evt.videoUrl || '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -431,6 +436,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
     setEditingEventId(null);
     setExistingImagePublicId('');
     setBannerFile(null);
+    setVideoFile(null);
     setNewEvent(EMPTY_EVENT_FORM);
   };
 
@@ -536,6 +542,17 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
         );
         imagePublicId = uploaded.secure_url;
       }
+
+      let videoUrl = String(newEvent.videoUrl || '').trim();
+      if (videoFile) {
+        const uploadedVideo = await uploadToCloudinary(
+          videoFile,
+          'sri-ranganatha-gaudiya-math/event-videos'
+        );
+        videoUrl = uploadedVideo.secure_url;
+      }
+
+      payloadToSave.videoUrl = videoUrl;
 
       if (editingEventId) {
         await updateMathEvent(editingEventId, {
@@ -1527,6 +1544,55 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                     )}
                   </div>
 
+                  {/* Completed Event Video Upload / URL */}
+                  <div className="admin-video-config-box">
+                    <div className="admin-payment-config-head">
+                      <span className="admin-video-title">
+                        <Video size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+                        <strong>Completed Event Video (Optional)</strong>
+                      </span>
+                      {(newEvent.videoUrl || videoFile) && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setVideoFile(null);
+                            setNewEvent({ ...newEvent, videoUrl: '' });
+                          }}
+                        >
+                          Remove Video
+                        </button>
+                      )}
+                    </div>
+                    <div className="admin-video-controls">
+                      <label className="upload-trigger">
+                        <Upload size={15} />
+                        <span>
+                          {videoFile
+                            ? videoFile.name
+                            : newEvent.videoUrl
+                              ? 'Replace Video File (MP4 / WebM)'
+                              : 'Upload Video File (MP4 / WebM)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="video/*"
+                          onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+                          hidden
+                        />
+                      </label>
+                      <input
+                        type="url"
+                        className="admin-video-url-input"
+                        placeholder="Or paste YouTube / direct video URL (https://...)"
+                        value={newEvent.videoUrl || ''}
+                        onChange={(e) =>
+                          setNewEvent({ ...newEvent, videoUrl: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
                   <div className="event-create-bottom">
                     <label className="upload-trigger">
                       <Upload size={15} />
@@ -1584,6 +1650,7 @@ export function AdminPortal({ onBackToSite, onEventsChanged, onFestivalsChanged 
                               {evt.paymentEnabled && Number(evt.registrationFee) > 0
                                 ? `Fee: ${formatInrAmount(evt.registrationFee)}`
                                 : 'No Fee'}
+                              {evt.videoUrl ? ' • Video Attached' : ''}
                             </span>
                           </div>
                           <div className="admin-row-btns">
